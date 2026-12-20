@@ -122,6 +122,13 @@ function validateBlock(block, index, pageDir, pageParamNames, sqlSourceIds, writ
   if ((block.allowCsvExport || block.allowJsonExport) && block.presentation !== 'table') {
     issues.add(prefix, 'allowCsvExport/allowJsonExport are only supported for "table" presentation blocks');
   }
+  if (block.refresh !== undefined) {
+    if (!isPlainObject(block.refresh)) {
+      issues.add(`${prefix}.refresh`, 'must be an object');
+    } else if (!isPositiveInteger(block.refresh.intervalSeconds)) {
+      issues.add(`${prefix}.refresh.intervalSeconds`, 'must be a positive integer');
+    }
+  }
 
   const blockParamNames = new Set();
   (block.parameters ?? []).forEach((def, i) => {

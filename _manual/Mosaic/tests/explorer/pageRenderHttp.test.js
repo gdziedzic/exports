@@ -44,6 +44,17 @@ const PAGES = {
   broken: {
     'page.json': { id: 'broken', title: 'Broken', blocks: [{ id: 'b1', title: 'B1', sourceId: 'does-not-exist', query: 'q.sql', presentation: 'table' }] },
   },
+  'auto-refresh': {
+    'page.json': {
+      id: 'auto-refresh',
+      title: 'Auto refresh',
+      blocks: [
+        { id: 'slow', title: 'Slow', sourceId: 'test-sqlite', query: 'queries/count.sql', presentation: 'scalar', refresh: { intervalSeconds: 60 } },
+        { id: 'fast', title: 'Fast', sourceId: 'test-sqlite', query: 'queries/count.sql', presentation: 'scalar', refresh: { intervalSeconds: 10 } },
+      ],
+    },
+    'queries/count.sql': 'SELECT COUNT(*) AS c FROM items',
+  },
 };
 
 async function withApp(fn) {
@@ -144,6 +155,19 @@ test('a table block renders sortable column headers and a filter form', () =>
     const tableSection = r.text.match(/block-items-table-title">([\s\S]*?)<\/section>/)[1];
     assert.match(tableSection, /<a href="[^"]*b_items-table_sort=price[^"]*">price<\/a>/);
     assert.match(tableSection, /<summary>Filters<\/summary>/);
+  }));
+
+test('a page with no block declaring refresh renders no auto-refresh marker', () =>
+  withApp(async ({ request }) => {
+    const r = await request('GET', '/pages/demo');
+    assert.doesNotMatch(r.text, /data-refresh-seconds/);
+  }));
+
+test('a page auto-refreshes at the shortest interval declared by any of its blocks', () =>
+  withApp(async ({ request }) => {
+    const r = await request('GET', '/pages/auto-refresh');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /data-refresh-seconds="10"/);
   }));
 
 test('clicking a table block\'s sort link reorders its rows, independent of other blocks/params', () =>

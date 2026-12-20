@@ -187,6 +187,54 @@ test('rejects allowCsvExport/allowJsonExport on a non-"table" block', () => {
   assert.ok(invalid.has('bad'));
 });
 
+test('accepts a block with a valid refresh.intervalSeconds', () => {
+  const dir = makePagesDir({
+    'ops': {
+      'page.json': {
+        id: 'ops',
+        title: 'Ops',
+        blocks: [{ id: 'b1', title: 'B1', sourceId: 'sqlite-a', query: 'q.sql', presentation: 'scalar', refresh: { intervalSeconds: 30 } }],
+      },
+      'q.sql': 'SELECT 1',
+    },
+  });
+  const { invalid, pages } = loadPages(sources, { pagesDir: dir });
+  assert.equal(invalid.size, 0);
+  assert.equal(pages.get('ops').blocks[0].refresh.intervalSeconds, 30);
+});
+
+test('rejects a non-object refresh', () => {
+  const dir = makePagesDir({
+    'bad': {
+      'page.json': {
+        id: 'bad',
+        title: 'Bad',
+        blocks: [{ id: 'b1', title: 'B1', sourceId: 'sqlite-a', query: 'q.sql', presentation: 'scalar', refresh: 30 }],
+      },
+      'q.sql': 'SELECT 1',
+    },
+  });
+  const { invalid } = loadPages(sources, { pagesDir: dir });
+  assert.ok(invalid.has('bad'));
+});
+
+test('rejects refresh.intervalSeconds that is not a positive integer', () => {
+  for (const intervalSeconds of [0, -5, 1.5, 'soon']) {
+    const dir = makePagesDir({
+      'bad': {
+        'page.json': {
+          id: 'bad',
+          title: 'Bad',
+          blocks: [{ id: 'b1', title: 'B1', sourceId: 'sqlite-a', query: 'q.sql', presentation: 'scalar', refresh: { intervalSeconds } }],
+        },
+        'q.sql': 'SELECT 1',
+      },
+    });
+    const { invalid } = loadPages(sources, { pagesDir: dir });
+    assert.ok(invalid.has('bad'), `expected intervalSeconds=${JSON.stringify(intervalSeconds)} to be rejected`);
+  }
+});
+
 test('rejects a declared parameter named Offset or PageSize as reserved', () => {
   const dir = makePagesDir({
     'bad': {

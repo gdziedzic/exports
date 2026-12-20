@@ -30,6 +30,18 @@ function readBlockSql(page, block) {
   return fs.readFileSync(path.resolve(page.dir, block.query), 'utf8');
 }
 
+/** The shortest `refresh.intervalSeconds` declared by any block on the page, or null if none
+ * opted in. Mosaic has no per-block partial reload, so a page-level auto-reload timer set to
+ * the tightest requested interval is the honest way to honor every block's declared cadence. */
+function minRefreshSeconds(blocks) {
+  let min = null;
+  for (const block of blocks) {
+    const seconds = block.refresh?.intervalSeconds;
+    if (Number.isInteger(seconds) && seconds > 0) min = min === null ? seconds : Math.min(min, seconds);
+  }
+  return min;
+}
+
 function blockPageState(url, blockId, defaultPageSize) {
   const page = Number(url.searchParams.get(`b_${blockId}_page`));
   const pageSizeRaw = Number(url.searchParams.get(`b_${blockId}_pageSize`));
@@ -126,11 +138,15 @@ export async function handlePageRender(req, res, params, { sources, pages, inval
   const blockStatuses = await Promise.all(page.blocks.map((block) => limit(() => runOneBlock(block))));
 
   const flash = { 'action-success': 'Action completed.' }[url.searchParams.get('flash')];
+  const refreshSeconds = minRefreshSeconds(page.blocks);
 
   const body = html`
     ${breadcrumbs([{ label: 'Sources', href: '/' }, { label: 'Pages', href: '/pages' }, { label: page.title }])}
     <h1>${page.title}</h1>
     ${page.description ? html`<p class="help-text">${page.description}</p>` : ''}
+    ${refreshSeconds
+      ? html`<p class="help-text" data-refresh-seconds="${refreshSeconds}">Auto-refreshing every ${refreshSeconds}s.</p>`
+      : ''}
     <details class="panel">
       <summary>About this page</summary>
       <p class="help-text">

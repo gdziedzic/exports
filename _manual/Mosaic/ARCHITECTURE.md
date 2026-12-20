@@ -95,6 +95,13 @@ unchanged to a real SQLite + SQL Server combination).
   logical type is instead inferred from one sampled row's actual JS value
   (`inferValueLogicalType` in `src/providers/logicalTypes.js` — the same
   three-bucket inference the block renderer already used for cell display).
+- **Auto-refresh.** A block can declare `refresh: { intervalSeconds }`. There's no
+  per-block partial reload, so `src/explorer/pageRender.js`'s `minRefreshSeconds`
+  takes the shortest interval declared by any block on the page and renders it as a
+  `data-refresh-seconds` attribute; `public/app.js` turns that into a reload timer,
+  paused while a form field on the page has focus (so a live dashboard doesn't
+  discard an in-progress filter or write-action form). A page with no block opting
+  in never auto-reloads.
 - **Write actions.** A block can declare `writeActions`: a confirm-gated,
   CSRF-protected POST that runs one parameterized write statement against
   the block's own source, then redirects back to the page (which re-renders

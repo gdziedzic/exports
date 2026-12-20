@@ -110,12 +110,15 @@ Lives at `pages/<page-id>/page.json`, with its `.sql` files in `pages/<page-id>/
       "sourceId": "local-reference",
       "query": "queries/exchange-rate.sql",
       "presentation": "scalar",              // renders the first column of the first row only
-      "width": "half"
+      "width": "half",
+      "refresh": { "intervalSeconds": 30 }   // opt this block into page-level auto-refresh (see below)
     }
   ]
 }
 ```
 
 `@Offset` and `@PageSize` are reserved parameter names, automatically supplied per block - do not declare a page- or block-level parameter with either name.
+
+Any block may declare `"refresh": { "intervalSeconds": N }`. Mosaic has no per-block partial reload, so this doesn't refresh just that one block - instead, the *page* auto-reloads on a timer set to the shortest `intervalSeconds` declared by any of its blocks (a safe superset of "refresh the blocks that asked for it"). The reload is paused while a form field on the page has focus, so it won't yank a filter or a write-action form out from under someone mid-edit. Omit `refresh` entirely for a page that should only ever update on a manual reload.
 
 For a `"table"` block, sort, filter, and pagination are supplied automatically by the engine: write only `SELECT ... FROM ... [WHERE ...]` in the `.sql` file - no `ORDER BY`/`LIMIT`/`OFFSET`/`TOP`, and don't reference `@Offset`/`@PageSize` (the config loader rejects a table block's query if it does; see `AGENTS.md`/`ARCHITECTURE.md`'s "Configured pages" section for how the wrapping works). `"scalar"` and `"single-record"` blocks are unaffected - they can still reference `@Offset`/`@PageSize` and write their own `ORDER BY`/`LIMIT` if useful (e.g. a "top 5" scalar query), since pagination as a concept doesn't apply to a single value or row.

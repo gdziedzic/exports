@@ -316,3 +316,8 @@ pre.sql-output {
 .search-form input[type="search"] {
   flex: 1 1 auto;
 }
+
+.filter-box {
+  max-width: 480px;
+  margin-bottom: 1rem;
+}

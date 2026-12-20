@@ -36,6 +36,23 @@ function searchAndFilterForm(basePath, state, columns) {
   </details>`;
 }
 
+function columnVisibilityForm(basePath, state, columns) {
+  const visible = state.visibleColumns ?? new Set(columns);
+  return html`<details class="panel">
+    <summary>Columns</summary>
+    <form method="get" action="${basePath}">
+      ${state.sort ? html`<input type="hidden" name="sort" value="${state.sort.column}"><input type="hidden" name="dir" value="${state.sort.direction}">` : ''}
+      ${state.pageSize ? html`<input type="hidden" name="pageSize" value="${state.pageSize}">` : ''}
+      ${state.search ? html`<input type="hidden" name="q" value="${state.search}">` : ''}
+      ${state.columnFilters.map((f) => html`<input type="hidden" name="f_${f.column}" value="${f.value}">`)}
+      ${columns.map(
+        (col) => html`<label><input type="checkbox" name="cols" value="${col}" ${visible.has(col) ? html`checked` : ''}> ${col}</label> `,
+      )}
+      <button type="submit" class="button-primary">Apply</button>
+    </form>
+  </details>`;
+}
+
 function sortLink(basePath, state, columnName) {
   const nextDirection = state.sort?.column === columnName && state.sort.direction === 'asc' ? 'desc' : 'asc';
   const arrow = state.sort?.column === columnName ? (state.sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
@@ -64,6 +81,7 @@ export function renderFileBrowseTable({ basePath, sourceId, state, columns, rows
         </div>`
       : ''}
     ${searchAndFilterForm(basePath, state, columns)}
+    ${columnVisibilityForm(basePath, state, columns)}
     ${paginationControls(basePath, state, total)}
     <div class="table-scroll">
       <table>

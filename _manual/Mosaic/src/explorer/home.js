@@ -13,6 +13,7 @@ export function renderHome(res, { sources, pageCount }) {
   const body = html`
     <h1>Sources</h1>
     <p class="help-text">One workspace for all your data sources. No authentication is configured - this instance is intended for a trusted private network only.</p>
+    <input type="search" class="filter-box" data-home-filter placeholder="Filter sources..." aria-label="Filter sources">
     <details class="panel">
       <summary>How do I add a source?</summary>
       <p class="help-text">
@@ -24,31 +25,37 @@ export function renderHome(res, { sources, pageCount }) {
       </p>
     </details>
 
-    <h2>Databases</h2>
-    ${sqlSources.length === 0
-      ? html`<p class="help-text">No SQL sources configured in sources.json.</p>`
-      : html`<ul>
-          ${sqlSources.map(
-            (s) => html`<li>
-              <a href="${buildPath('sources', s.id)}">${s.name}</a>
-              ${providerBadge(s.provider)}
-              ${s.allowWrites ? html`<span class="badge">writable</span>` : html`<span class="badge">read-only</span>`}
-            </li>`,
-          )}
-        </ul>`}
+    <div data-filter-group>
+      <h2>Databases</h2>
+      ${sqlSources.length === 0
+        ? html`<p class="help-text">No SQL sources configured in sources.json.</p>`
+        : html`<ul>
+            ${sqlSources.map(
+              (s) => html`<li>
+                <a href="${buildPath('sources', s.id)}">${s.name}</a>
+                ${providerBadge(s.provider)}
+                ${s.allowWrites ? html`<span class="badge">writable</span>` : html`<span class="badge">read-only</span>`}
+              </li>`,
+            )}
+          </ul>`}
+    </div>
 
-    <h2>Files</h2>
-    ${fileSources.length === 0
-      ? html`<p class="help-text">No file sources configured in sources.json.</p>`
-      : html`<ul>
-          ${fileSources.map(
-            (s) => html`<li>
-              <a href="${buildPath('files', s.id)}">${s.name}</a>
-              ${providerBadge(s.provider)}
-              <span class="badge">read-only</span>
-            </li>`,
-          )}
-        </ul>`}
+    <div data-filter-group>
+      <h2>Files</h2>
+      ${fileSources.length === 0
+        ? html`<p class="help-text">No file sources configured in sources.json.</p>`
+        : html`<ul>
+            ${fileSources.map(
+              (s) => html`<li>
+                <a href="${buildPath('files', s.id)}">${s.name}</a>
+                ${providerBadge(s.provider)}
+                <span class="badge">read-only</span>
+              </li>`,
+            )}
+          </ul>`}
+    </div>
+
+    <p class="help-text" data-filter-empty hidden>No sources match "<span data-filter-empty-term></span>".</p>
 
     <h2>Configured pages</h2>
     <p class="help-text">
