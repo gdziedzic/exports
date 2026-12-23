@@ -15,7 +15,22 @@
   "category": "Text",
   "description": "Ultimate extraction tool with fixed tests, scrollable results, enhanced search, and 60+ validated patterns",
   "version": "5.0.0",
-  "keywords": ["extract", "regex", "test", "validate", "search", "ultimate"]
+  "keywords": [
+    "extract",
+    "regex",
+    "test",
+    "validate",
+    "search",
+    "ultimate"
+  ],
+  "ux": {
+    "collapse": [
+      {
+        "selector": ".quick-actions",
+        "label": "Developer actions (tests, validation, performance)"
+      }
+    ]
+  }
 }
 </script>
 
@@ -122,14 +137,7 @@
       <!-- Main Content -->
       <div class="main-content">
         <!-- Tab Navigation -->
-        <div class="tabs">
-          <button class="tab active" data-tab="extract">Extract</button>
-          <button class="tab" data-tab="patterns">Patterns (60+)</button>
-          <button class="tab" data-tab="tests">Tests</button>
-          <button class="tab" data-tab="tester">Pattern Tester</button>
-          <button class="tab" data-tab="testdata">Test Data</button>
-          <button class="tab" data-tab="analytics">Analytics</button>
-        </div>
+        <tool-tabs id="main-tabs" value="extract" variant="tabs" panels='#{value}-panel' options='[{"value": "extract", "label": "Extract"}, {"value": "patterns", "label": "Patterns (60+)"}, {"value": "tests", "label": "Tests"}, {"value": "tester", "label": "Pattern Tester"}, {"value": "testdata", "label": "Test Data"}, {"value": "analytics", "label": "Analytics"}]'></tool-tabs>
 
         <!-- Extract Tab -->
         <div class="tab-panel active" id="extract-panel">
@@ -1420,7 +1428,8 @@ Try pasting: URLs, emails, crypto addresses, API keys, logs, code..."></textarea
 
 <!-- Tool Module Logic -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile, escapeHtml } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -1792,9 +1801,7 @@ def process_data(input_file):
     this.container.querySelector('#download-btn').addEventListener('click', () => this.downloadResults());
 
     // Tab switching
-    this.container.querySelectorAll('.tab').forEach(tab => {
-      tab.addEventListener('click', (e) => this.switchTab(e.target.dataset.tab));
-    });
+    this.container.querySelector('#main-tabs')?.addEventListener('change', (e) => this.switchTab(e.detail.value));
 
     // ENHANCED: Sidebar pattern search
     this.container.querySelector('#sidebar-pattern-search').addEventListener('input', (e) => {
@@ -1835,8 +1842,8 @@ def process_data(input_file):
   },
 
   switchTab(tabName) {
-    this.container.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
-    this.container.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `${tabName}-panel`));
+    const tabs = this.container.querySelector('#main-tabs');
+    if (tabs && tabs.value !== tabName) tabs.value = tabName;
 
     if (tabName === 'analytics') this.updateAnalytics();
   },
@@ -1945,7 +1952,7 @@ def process_data(input_file):
       this.updateCharCount();
       this.updateStats();
     } catch (err) {
-      alert('Failed to paste from clipboard');
+      notifications.error('Failed to paste from clipboard');
     }
   },
 
@@ -1960,14 +1967,14 @@ def process_data(input_file):
     const input = this.container.querySelector('#input-text').value;
 
     if (!input) {
-      alert('Please enter some text first');
+      notifications.warning('Please enter some text first');
       return;
     }
 
     const activeCards = this.container.querySelectorAll('.pattern-card.active');
 
     if (activeCards.length === 0) {
-      alert('Please select at least one pattern');
+      notifications.warning('Please select at least one pattern');
       return;
     }
 
@@ -2010,7 +2017,7 @@ def process_data(input_file):
     this.performanceMetrics.lastExtractionTime = Math.round(endTime - startTime);
 
     if (Object.keys(results).length === 0) {
-      alert('No matches found for selected patterns');
+      notifications.warning('No matches found for selected patterns');
       return;
     }
 
@@ -2051,7 +2058,7 @@ def process_data(input_file):
               <span class="result-group-count">${items.length}</span>
             </div>
             <div class="result-items">
-              ${items.map(item => `<div class="result-item">${this.escapeHtml(String(item))}</div>`).join('')}
+              ${items.map(item => `<div class="result-item">${escapeHtml(String(item))}</div>`).join('')}
             </div>
           </div>
         `;
@@ -2112,13 +2119,7 @@ def process_data(input_file):
       filename += '.json';
     }
 
-    const blob = new Blob([output], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(output, filename, mimeType);
   },
 
   renderPatternsGrid() {
@@ -2309,13 +2310,7 @@ def process_data(input_file):
       }
     };
 
-    const blob = new Blob([JSON.stringify(results, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `test-results-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(JSON.stringify(results, null, 2), `test-results-${Date.now()}.json`, 'application/json');
   },
 
   validateAllPatterns() {
@@ -2338,7 +2333,7 @@ def process_data(input_file):
       });
     });
 
-    alert(`Pattern Validation Complete\n\nValid: ${validCount}\nInvalid: ${invalidCount}\n\n${invalidCount === 0 ? 'All patterns are valid!' : 'Some patterns need review.'}`);
+    notifications.warning(`Pattern Validation Complete\n\nValid: ${validCount}\nInvalid: ${invalidCount}\n\n${invalidCount === 0 ? 'All patterns are valid!' : 'Some patterns need review.'}`);
   },
 
   testCustomPattern() {
@@ -2346,7 +2341,7 @@ def process_data(input_file):
     const testInput = this.container.querySelector('#tester-input').value;
 
     if (!regexStr || !testInput) {
-      alert('Please provide both regex pattern and test input');
+      notifications.warning('Please provide both regex pattern and test input');
       return;
     }
 
@@ -2385,8 +2380,8 @@ def process_data(input_file):
         html += `
           <div class="tester-match">
             <div style="font-weight: 700; margin-bottom: 4px;">Match #${idx + 1} (index: ${m.index})</div>
-            <div style="margin-bottom: 4px;"><strong>Full:</strong> ${this.escapeHtml(m.full)}</div>
-            ${m.groups.length > 0 ? `<div><strong>Groups:</strong> ${m.groups.map((g, i) => `[${i}]: ${this.escapeHtml(g || 'undefined')}`).join(', ')}</div>` : ''}
+            <div style="margin-bottom: 4px;"><strong>Full:</strong> ${escapeHtml(m.full)}</div>
+            ${m.groups.length > 0 ? `<div><strong>Groups:</strong> ${m.groups.map((g, i) => `[${i}]: ${escapeHtml(g || 'undefined')}`).join(', ')}</div>` : ''}
           </div>
         `;
       });
@@ -2394,7 +2389,7 @@ def process_data(input_file):
       resultsDiv.innerHTML = html;
 
     } catch (e) {
-      alert(`Invalid regex pattern: ${e.message}`);
+      notifications.error(`Invalid regex pattern: ${e.message}`);
     }
   },
 
@@ -2624,11 +2619,6 @@ def process_data(input_file):
     return insights;
   },
 
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  },
 
   onInput(input, context) {
     this.container.querySelector('#input-text').value = input;

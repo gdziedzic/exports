@@ -27,6 +27,10 @@ describe('escapeHtml', () => {
     expect(escapeHtml('<b>a & b</b>')).toBe('&lt;b&gt;a &amp; b&lt;/b&gt;');
   });
 
+  it('escapes quotes so output is safe inside attribute values', () => {
+    expect(escapeHtml(`" onmouseover='x'`)).toBe('&quot; onmouseover=&#39;x&#39;');
+  });
+
   it('treats null and undefined as empty string', () => {
     expect(escapeHtml(null)).toBe('');
     expect(escapeHtml(undefined)).toBe('');

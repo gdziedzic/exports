@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Format Converter - DevChef Tool</title>
+</head>
+<body>
+
+<script type="devchef-manifest">
+{
+  "id": "format-converter",
+  "name": "Format Converter",
+  "category": "Data",
+  "description": "Convert between JSON, YAML, XML and TOML, and extract values with a JSONPath query",
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#input",
+    "run": "#convert-btn"
+  }
+}
+</script>
+
+<template id="tool-ui">
+  <div class="tool-container fc">
+    <div class="tool-header">
+      <h2 class="tool-title">Format Converter</h2>
+      <p class="tool-description">Paste JSON, YAML, XML or TOML. It is detected and converted as you type. Add a path to pull out just one part.</p>
+    </div>
+
+    <div class="tool-section">
+      <div class="fc-bar">
+        <label>From
+          <tool-select id="from" value="auto"
+            options='[{"value":"auto","label":"Auto-detect"},{"value":"json","label":"JSON"},{"value":"yaml","label":"YAML"},{"value":"xml","label":"XML"},{"value":"toml","label":"TOML"}]'></tool-select>
+        </label>
+        <label>To
+          <tool-select id="to" value="auto"
+            options='[{"value":"auto","label":"Auto (JSON ⇄ YAML)"},{"value":"json","label":"JSON"},{"value":"yaml","label":"YAML"},{"value":"xml","label":"XML"},{"value":"toml","label":"TOML"}]'></tool-select>
+        </label>
+        <label>Indent
+          <tool-select id="indent" value="2"
+            options='[{"value":"2","label":"2 spaces"},{"value":"4","label":"4 spaces"}]'></tool-select>
+        </label>
+        <tool-button id="convert-btn" variant="primary" label="Convert"></tool-button>
+        <tool-button id="swap-btn" variant="secondary" label="⇄ Use output as input"></tool-button>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label">Input</label>
+      <tool-textarea id="input" placeholder="Paste JSON, YAML, XML or TOML here..." monospace rows="10"></tool-textarea>
+      <div class="fc-examples">
+        <span>Try:</span>
+        <tool-button class="example" data-example="json" variant="secondary" label="JSON"></tool-button>
+        <tool-button class="example" data-example="yaml" variant="secondary" label="YAML"></tool-button>
+        <tool-button class="example" data-example="xml" variant="secondary" label="XML"></tool-button>
+        <tool-button class="example" data-example="toml" variant="secondary" label="TOML"></tool-button>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label">Extract with a path (optional)</label>
+      <tool-input id="query" placeholder="e.g. store.book[0].title   or   $..price   or   $.users[?(@.age > 30)].name"></tool-input>
+      <div class="fc-hint">
+        <code>$.a.b</code> <code>a.b[0]</code> <code>[*]</code> <code>[-1]</code> <code>[0:3]</code> <code>..key</code> <code>[?(@.x &gt; 1 &amp;&amp; @.y == "z")]</code>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <tool-status id="status"></tool-status>
+      <div id="summary" class="fc-summary"></div>
+    </div>
+
+    <div class="tool-section">
+      <div class="fc-out-head">
+        <label class="section-label">Output</label>
+        <tool-button id="copy-btn" variant="secondary" label="Copy"></tool-button>
+      </div>
+      <tool-textarea id="output" readonly monospace rows="12"></tool-textarea>
+    </div>
+  </div>
+</template>
+
+<style>
+  .fc-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+  .fc-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .fc-bar tool-select { min-width: 150px; }
+  .fc-examples { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+  .fc-hint { margin-top: 6px; font-size: 12px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 6px; }
+  .fc-hint code { background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+  .fc-summary { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  .fc-out-head { display: flex; justify-content: space-between; align-items: center; }
+</style>
+
+<script type="module">
+import { copyToClipboard, debounce } from '../core/tool-utils.js';
+import { FORMATS, FormatError, detectFormat, queryPath } from '../core/formats.js';
+
+const EXAMPLES = {
+  json: '{\n  "service": "billing",\n  "replicas": 3,\n  "env": { "LOG_LEVEL": "info", "REGION": "eu-central" },\n  "ports": [80, 443]\n}',
+  yaml: 'service: billing\nreplicas: 3\nenv:\n  LOG_LEVEL: info\n  REGION: eu-central\nports:\n  - 80\n  - 443\n',
+  xml: '<config>\n  <service>billing</service>\n  <replicas>3</replicas>\n  <server host="a" port="80"/>\n  <server host="b" port="443"/>\n</config>',
+  toml: 'service = "billing"\nreplicas = 3\nports = [80, 443]\n\n[env]\nLOG_LEVEL = "info"\nREGION = "eu-central"\n',
+};
+
+export const DevChefTool = {
+  container: null,
+  context: null,
+  value: null,
+
+  init(container, context) {
+    this.container = container;
+    this.context = context;
+    const $ = sel => container.querySelector(sel);
+    this.el = {
+      input: $('#input'), query: $('#query'), output: $('#output'), status: $('#status'),
+      summary: $('#summary'), from: $('#from'), to: $('#to'), indent: $('#indent'),
+    };
+
+    const refresh = debounce(() => this.refresh(), 150);
+    container.addEventListener('input', refresh);
+    container.addEventListener('change', refresh);
+    $('#convert-btn')?.addEventListener('tool-click', () => this.refresh());
+    $('#copy-btn')?.addEventListener('tool-click', () => this.copy());
+    $('#swap-btn')?.addEventListener('tool-click', () => this.swap());
+    container.querySelectorAll('.example').forEach(btn => btn.addEventListener('tool-click', () => {
+      const kind = btn.dataset.example;
+      this.el.from.setValue(kind);
+      this.el.input.setValue(EXAMPLES[kind]);
+      this.refresh();
+    }));
+
+    if (this.el.input.getValue()?.trim()) this.refresh();
+  },
+
+  onInput(input) {
+    return { output: this.el.output?.getValue() ?? '' };
+  },
+
+  refresh() {
+    const { input, query, output, status, summary, from, to, indent } = this.el;
+    const text = input.getValue();
+    if (!text.trim()) {
+      output.setValue('');
+      status.hide();
+      summary.textContent = '';
+      this.value = null;
+      return;
+    }
+    try {
+      const source = from.getValue() === 'auto' ? detectFormat(text) : from.getValue();
+      let value = FORMATS[source].parse(text);
+      let target = to.getValue();
+      if (target === 'auto') target = source === 'json' ? 'yaml' : 'json';
+
+      let note = '';
+      const path = query.getValue().trim();
+      if (path) {
+        const matches = queryPath(value, path);
+        note = ` · ${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+        if (!matches.length) {
+          output.setValue('');
+          status.show(`No match for "${path}"`, 'warning');
+          summary.textContent = `${FORMATS[source].label} → ${FORMATS[target].label}${note}`;
+          return;
+        }
+        value = matches.length === 1 ? matches[0] : matches;
+      }
+      const result = FORMATS[target].stringify(value, Number(indent.getValue()) || 2);
+      output.setValue(result);
+      this.value = value;
+      status.hide();
+      summary.textContent = `${FORMATS[source].label} → ${FORMATS[target].label}${note} · ${result.length.toLocaleString()} characters`;
+      this.context.setOutput?.(result);
+    } catch (error) {
+      output.setValue('');
+      summary.textContent = '';
+      status.show(error instanceof FormatError ? error.message : `Error: ${error.message}`, 'error');
+    }
+  },
+
+  swap() {
+    const out = this.el.output.getValue();
+    if (!out) return;
+    const to = this.el.to.getValue();
+    const from = this.el.from.getValue();
+    this.el.input.setValue(out);
+    this.el.query.setValue('');
+    if (to !== 'auto') this.el.from.setValue(to);
+    else this.el.from.setValue('auto');
+    this.el.to.setValue(from === 'auto' || from === to ? 'auto' : from);
+    this.refresh();
+  },
+
+  copy() {
+    const out = this.el.output.getValue();
+    if (!out) { this.el.status.show('Nothing to copy yet', 'warning', 2000); return; }
+    copyToClipboard(out, {
+      onSuccess: () => this.el.status.show('✓ Copied', 'success', 1500),
+      onError: () => this.el.status.show('✗ Copy failed', 'error', 2000),
+    });
+  },
+};
+</script>
+
+</body>
+</html>

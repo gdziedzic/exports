@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Table Parser - DevChef Tool</title>
+</head>
+<body>
+
+<script type="devchef-manifest">
+{
+  "id": "table-parser",
+  "name": "Table Parser",
+  "category": "Data",
+  "description": "Paste any table-like text (SSMS results, console output, Markdown, CSV) and get clean CSV, JSON, SQL INSERTs or Markdown",
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#input",
+    "run": "#parse-btn",
+    "collapse": [
+      { "selector": ".tp-advanced", "label": "Parsing options (layout, delimiter, header, types)" }
+    ]
+  }
+}
+</script>
+
+<template id="tool-ui">
+  <div class="tool-container tp">
+    <div class="tool-header">
+      <h2 class="tool-title">Table Parser</h2>
+      <p class="tool-description">Paste a grid from SSMS, psql, docker/kubectl, Markdown, Excel or CSV. The layout is detected automatically.</p>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label">Paste table</label>
+      <tool-textarea id="input" placeholder="Paste a results grid, console table or delimited text..." monospace rows="9"></tool-textarea>
+      <div class="tp-examples">
+        <span>Try:</span>
+        <tool-button class="example" data-example="ssms" variant="secondary" label="SSMS results"></tool-button>
+        <tool-button class="example" data-example="docker" variant="secondary" label="Console output"></tool-button>
+        <tool-button class="example" data-example="markdown" variant="secondary" label="Markdown"></tool-button>
+        <tool-button class="example" data-example="csv" variant="secondary" label="CSV"></tool-button>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <div class="tp-bar">
+        <label>Output as
+          <tool-select id="format" value="csv"
+            options='[{"value":"csv","label":"CSV"},{"value":"json","label":"JSON"},{"value":"sql","label":"SQL Server INSERT"},{"value":"markdown","label":"Markdown table"},{"value":"tsv","label":"TSV (paste into Excel)"},{"value":"html","label":"HTML table"}]'></tool-select>
+        </label>
+        <label id="table-name-wrap" hidden>Table name
+          <tool-input id="table-name" value="dbo.ImportedData"></tool-input>
+        </label>
+        <tool-button id="parse-btn" variant="primary" label="Parse"></tool-button>
+      </div>
+    </div>
+
+    <div class="tp-advanced tool-section">
+      <div class="tp-bar">
+        <label>Layout
+          <tool-select id="kind" value="auto"
+            options='[{"value":"auto","label":"Auto-detect"},{"value":"delimited","label":"Delimited (CSV/TSV)"},{"value":"pipe","label":"Pipes / Markdown / ASCII"},{"value":"ruler","label":"Dashed header (SSMS, psql)"},{"value":"spaces","label":"Space-aligned columns"},{"value":"fixed","label":"Fixed width"}]'></tool-select>
+        </label>
+        <label>Delimiter
+          <tool-select id="delimiter" value=""
+            options='[{"value":"","label":"Auto"},{"value":",","label":"Comma"},{"value":"\\t","label":"Tab"},{"value":";","label":"Semicolon"},{"value":"|","label":"Pipe"}]'></tool-select>
+        </label>
+        <label>First row is header
+          <tool-select id="header" value="auto"
+            options='[{"value":"auto","label":"Auto"},{"value":"yes","label":"Yes"},{"value":"no","label":"No"}]'></tool-select>
+        </label>
+        <label class="tp-check"><input type="checkbox" id="infer" checked> <span>Detect numbers, true/false and NULL</span></label>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <tool-status id="status"></tool-status>
+      <div id="summary" class="tp-summary"></div>
+    </div>
+
+    <div class="tool-section">
+      <div class="tp-out-head">
+        <label class="section-label">Output</label>
+        <tool-button id="copy-btn" variant="secondary" label="Copy"></tool-button>
+      </div>
+      <tool-textarea id="output" readonly monospace rows="10"></tool-textarea>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label">Preview</label>
+      <div id="preview" class="tp-preview"></div>
+    </div>
+  </div>
+</template>
+
+<style>
+  .tp-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+  .tp-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .tp-bar label[hidden] { display: none; }
+  .tp-bar tool-select { min-width: 170px; }
+  .tp-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+  .tp-check input { width: auto; }
+  .tp-examples { display: flex; gap: 8px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+  .tp-summary { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  .tp-out-head { display: flex; justify-content: space-between; align-items: center; }
+  .tp-preview { overflow: auto; max-height: 340px; border: 1px solid var(--border-color); border-radius: 8px; }
+  .tp-preview table { border-collapse: collapse; width: 100%; font-size: 12px; font-family: var(--font-mono, monospace); }
+  .tp-preview th, .tp-preview td { padding: 5px 10px; border-bottom: 1px solid var(--border-color); text-align: left; white-space: nowrap; }
+  .tp-preview th { position: sticky; top: 0; background: var(--bg-secondary); }
+  .tp-preview td.null { color: var(--text-secondary); font-style: italic; }
+  .tp-preview td.num { text-align: right; }
+  .tp-preview:empty { display: none; }
+</style>
+
+<script type="module">
+import { copyToClipboard, debounce, escapeHtml } from '../core/tool-utils.js';
+import { parseTable, exportTable, inferValue } from '../core/table-parse.js';
+
+const EXAMPLES = {
+  ssms: 'OrderId     Customer             Total      Created\n----------- -------------------- ---------- -----------------------\n1001        Acme Sp. z o.o.      1250.50    2026-12-01 09:15:00.000\n1002        O\'Brien & Sons       89.00      2026-12-02 14:02:11.000\n1003        NULL                 0.00       2026-12-03 08:30:45.000\n\n(3 rows affected)\n',
+  docker: 'CONTAINER ID   IMAGE            STATUS          PORTS\n3f2a9c1d7e10   nginx:1.27       Up 3 hours      0.0.0.0:80->80/tcp\n9b81e44c0a55   redis:7          Up 3 hours      6379/tcp\nc0de1234abcd   postgres:16      Exited (0)      \n',
+  markdown: '| id | name  | active |\n|----|-------|--------|\n| 1  | Ann   | true   |\n| 2  | Bob   | false  |\n',
+  csv: 'id,name,city,score\n1,"Smith, Ann",Wrocław,9.5\n2,Bob,Oslo,7\n3,Cara,Rome,\n',
+};
+
+export const DevChefTool = {
+  container: null,
+  context: null,
+  table: null,
+
+  init(container, context) {
+    this.container = container;
+    this.context = context;
+    const $ = sel => container.querySelector(sel);
+    this.el = {
+      input: $('#input'), output: $('#output'), status: $('#status'), summary: $('#summary'),
+      preview: $('#preview'), format: $('#format'), tableName: $('#table-name'), tableNameWrap: $('#table-name-wrap'),
+      kind: $('#kind'), delimiter: $('#delimiter'), header: $('#header'), infer: $('#infer'),
+    };
+    const refresh = debounce(() => this.refresh(), 150);
+    container.addEventListener('input', refresh);
+    container.addEventListener('change', refresh);
+    $('#parse-btn')?.addEventListener('tool-click', () => this.refresh());
+    $('#copy-btn')?.addEventListener('tool-click', () => this.copy());
+    container.querySelectorAll('.example').forEach(btn => btn.addEventListener('tool-click', () => {
+      this.el.kind.setValue('auto');
+      this.el.delimiter.setValue('');
+      this.el.header.setValue('auto');
+      this.el.input.setValue(EXAMPLES[btn.dataset.example]);
+      this.refresh();
+    }));
+    if (this.el.input.getValue()?.trim()) this.refresh();
+  },
+
+  onInput() {
+    return { output: this.el.output?.getValue() ?? '' };
+  },
+
+  refresh() {
+    const { input, output, status, summary, preview, format, tableName, tableNameWrap, kind, delimiter, header, infer } = this.el;
+    const fmt = format.getValue();
+    tableNameWrap.hidden = fmt !== 'sql';
+    const text = input.getValue();
+    if (!text.trim()) {
+      output.setValue(''); preview.innerHTML = ''; summary.textContent = ''; status.hide(); this.table = null;
+      return;
+    }
+    try {
+      const headerSetting = header.getValue();
+      const table = parseTable(text, {
+        kind: kind.getValue(),
+        delimiter: delimiter.getValue(),
+        header: headerSetting === 'yes' ? true : headerSetting === 'no' ? false : 'auto',
+      });
+      this.table = table;
+      const result = exportTable(table, fmt, { infer: infer.checked, tableName: tableName.getValue().trim() || 'ImportedData' });
+      output.setValue(result);
+      this.context.setOutput?.(result);
+      status.hide();
+      const cols = table.header?.length || table.rows[0]?.length || 0;
+      summary.textContent = `${table.label} · ${table.rows.length} row${table.rows.length === 1 ? '' : 's'} × ${cols} column${cols === 1 ? '' : 's'}`
+        + `${table.header ? ' · header row detected' : ' · no header (columns named column1…)'}`
+        + `${table.notes.length ? ` · ${table.notes.join('; ')}` : ''}`;
+      this.renderPreview(table, infer.checked);
+    } catch (error) {
+      output.setValue('');
+      preview.innerHTML = '';
+      summary.textContent = '';
+      status.show(`Error: ${error.message}`, 'error');
+    }
+  },
+
+  renderPreview(table, infer) {
+    const cols = table.header?.length || table.rows[0]?.length || 0;
+    const names = table.header || Array.from({ length: cols }, (_, i) => `column${i + 1}`);
+    const rows = table.rows.slice(0, 100);
+    const cell = c => {
+      const v = infer ? inferValue(c ?? '') : c;
+      if (infer && v === null) return '<td class="null">NULL</td>';
+      return `<td${typeof v === 'number' ? ' class="num"' : ''}>${escapeHtml(String(c ?? ''))}</td>`;
+    };
+    this.el.preview.innerHTML = `<table><thead><tr>${names.map(n => `<th>${escapeHtml(n)}</th>`).join('')}</tr></thead>`
+      + `<tbody>${rows.map(r => `<tr>${names.map((_, i) => cell(r[i])).join('')}</tr>`).join('')}</tbody></table>`
+      + (table.rows.length > rows.length ? `<div class="tp-summary" style="padding:8px">Showing first ${rows.length} of ${table.rows.length} rows (output contains all).</div>` : '');
+  },
+
+  copy() {
+    const out = this.el.output.getValue();
+    if (!out) { this.el.status.show('Nothing to copy yet', 'warning', 2000); return; }
+    copyToClipboard(out, {
+      onSuccess: () => this.el.status.show('✓ Copied', 'success', 1500),
+      onError: () => this.el.status.show('✗ Copy failed', 'error', 2000),
+    });
+  },
+};
+</script>
+
+</body>
+</html>

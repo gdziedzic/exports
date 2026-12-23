@@ -172,7 +172,6 @@ class ContextEngine {
         { tool: 'quick-calc', action: 'Calculate Time Difference', confidence: 0.5, icon: '🧮' }
       ],
       'xml': [
-        { tool: 'html-converter', action: 'Format XML', confidence: 0.8, icon: '📄' },
         { tool: 'json-formatter', action: 'Convert to JSON', confidence: 0.6, icon: '🔄' }
       ],
       'csv': [

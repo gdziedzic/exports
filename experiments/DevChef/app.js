@@ -5,14 +5,16 @@
 
 import { context } from './core/state.js';
 import { escapeHtml } from './core/tool-utils.js';
-import { initializeTools, getLoadingErrors } from './core/loader.js';
+import { initializeTools, getLoadingErrors, prefetchTool, warmToolModules } from './core/loader.js';
 import { renderToolList, showCommandPalette, openTool, showHome, updateRecentTools, toggleFavorite, exportSettings, importSettings, clearHistory, showStorageStats, getCurrentToolId, saveCurrentWorkflow, showWorkflowSnapshotsManager } from './core/ui.js';
 import { ToolRegistry } from './core/registry.js';
+import { applyIcons, setThemeIcon } from './core/icons.js';
 import { debugConsole } from './core/console.js';
 import { storage } from './core/storage.js';
 import { notifications } from './core/notifications.js';
 import { initWorkflowSnapshots } from './core/workflowsnapshots.js';
 import { registerComponents } from './core/components.js';
+import { shortcuts } from './core/shortcuts.js';
 
 // V2.5 New Features
 import { clipboardDetector } from './core/clipboard.js';
@@ -57,6 +59,8 @@ import { quickPanel } from './core/quickpanel.js';
 // Unified Search Feature (consolidates search.js, advancedsearch.js, deepsearch.js)
 import { unifiedSearch as deepSearch } from './core/search-unified.js';
 import { showDeepSearch, toggleDeepSearch } from './core/deepsearch-ui.js';
+import { duringStartup } from './core/tool-ux.js';
+import { initSidebarUx, revealSidebar } from './core/sidebar-ux.js';
 
 // V7 State-of-the-Art UX Excellence
 import { v7UX } from './core/v7-ux.js';
@@ -72,8 +76,8 @@ import { showToolHealthDashboard } from './core/tool-health.js';
 
 let deferredInstallPrompt = null;
 let serviceWorkerRegistration = null;
-const APP_VERSION = '11.5';
-const APP_TAGLINE = 'True Game Changer, Zero-Friction Flow';
+const APP_VERSION = '12.0';
+const APP_TAGLINE = 'Fast, focused developer tools';
 
 /**
  * Initialize PWA functionality
@@ -84,17 +88,31 @@ async function initializePWA() {
   // Register service worker
   if ('serviceWorker' in navigator) {
     try {
-      serviceWorkerRegistration = await navigator.serviceWorker.register('/sw.js');
+      // Only reload for a controller *change*, never for the first install
+      // (that would abort the tool fetches of the very first page load).
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+
+      serviceWorkerRegistration = await navigator.serviceWorker.register('sw.js');
+      if (!serviceWorkerRegistration) {
+        throw new Error('Service worker registration is unavailable in this context');
+      }
       console.log('✅ Service Worker registered:', serviceWorkerRegistration.scope);
 
-      // Check for updates every 60 seconds
+      // Check for updates every 60 seconds (offline checks are expected to fail)
       setInterval(() => {
-        serviceWorkerRegistration.update();
+        serviceWorkerRegistration.update().catch(() => {});
       }, 60000);
+
+      // A new worker may already be waiting from a previous visit
+      if (serviceWorkerRegistration.waiting && navigator.serviceWorker.controller) {
+        showUpdateNotification();
+      }
 
       // Handle service worker updates
       serviceWorkerRegistration.addEventListener('updatefound', () => {
         const newWorker = serviceWorkerRegistration.installing;
+        if (!newWorker) return;
         console.log('🔄 Service Worker update found');
 
         newWorker.addEventListener('statechange', () => {
@@ -106,8 +124,10 @@ async function initializePWA() {
         });
       });
 
-      // Handle controlled state changes
+      // The user accepted an update: reload once to run the new version
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloading) return;
+        reloading = true;
         console.log('🔄 Service Worker controller changed - reloading page');
         window.location.reload();
       });
@@ -282,6 +302,31 @@ function getQueryParam(name) {
 }
 
 /**
+ * Run a PWA shortcut action (?action=quick-actions|snippets|insights) once,
+ * then drop it from the URL so a reload doesn't re-open the dialog.
+ */
+function handleShortcutAction() {
+  const action = getQueryParam('action');
+  if (!action) return;
+
+  const actions = {
+    'quick-actions': showQuickActionsDialog,
+    'snippets': showSnippetsLibrary,
+    'insights': showProductivityInsights
+  };
+
+  try {
+    actions[action]?.();
+  } catch (error) {
+    console.error(`Shortcut action "${action}" failed:`, error);
+  }
+
+  const url = new URL(window.location.href);
+  url.searchParams.delete('action');
+  window.history.replaceState(window.history.state, '', url);
+}
+
+/**
  * Initialize the DevChef application
  */
 async function init() {
@@ -301,15 +346,6 @@ async function init() {
 
   // Initialize V6.5 ULTIMATE features
   initializeUltimateFeatures();
-
-  // Show splash notification (using V6 UI Engine)
-  if (window.uiEngine) {
-    window.uiEngine.showToast(`DevChef V${APP_VERSION} - ${APP_TAGLINE} ✨`, {
-      type: 'success',
-      duration: 5000,
-      icon: '✨'
-    });
-  }
 
   // Initialize V2.5 features
   initializeV25Features();
@@ -390,24 +426,43 @@ async function init() {
   const lastTool = getLastUsedTool();
   const tools = ToolRegistry.all();
 
-  if (toolFromUrl && ToolRegistry.get(toolFromUrl)) {
-    console.log(`Opening tool from URL: ${toolFromUrl}`);
-    openTool(toolFromUrl, context);
-  } else if (lastTool && ToolRegistry.get(lastTool)) {
-    openTool(lastTool, context);
-  } else if (tools.length > 0) {
-    openTool(tools[0].id, context);
+  // Tool modules load lazily; the first one is awaited so the app is interactive when it reports ready.
+  const initialToolId = (toolFromUrl && ToolRegistry.get(toolFromUrl)) ? toolFromUrl
+    : (lastTool && ToolRegistry.get(lastTool)) ? lastTool
+    : tools[0]?.id;
+  if (initialToolId) {
+    await prefetchTool(initialToolId);
+    duringStartup(() => openTool(initialToolId, context));
   } else {
     showWelcomeScreen();
   }
 
+  // PWA shortcuts (manifest.json) deep-link with ?action=...
+  handleShortcutAction();
+
+  // Resizable/hideable sidebar and explainer hints for every pinned control
+  initSidebarUx({ register: (def) => shortcuts.register(def) });
+
+  // Signal that startup finished (used by the e2e tests and for diagnostics)
+  // Read-only handle so tests can assert there are no shortcut conflicts.
+  window.__devchefShortcuts = shortcuts;
+  applyIcons();
+  document.documentElement.dataset.appReady = 'true';
+
+  // Make every later tool switch instant: warm on hover/focus, then the rest while idle.
+  document.getElementById('tool-list')?.addEventListener('pointerover', (event) => {
+    const id = event.target.closest?.('[data-tool-id]')?.dataset.toolId;
+    if (id) prefetchTool(id);
+  }, { passive: true });
+  warmToolModules([getLastUsedTool(), ...storage.getRecentTools(5).map((t) => t.toolId || t.id || t)].filter(Boolean));
+
   console.log(`✓ DevChef V${APP_VERSION} ${APP_TAGLINE} ready - ${toolCount} tools loaded 🚀🌙`);
-  console.log(`🎨 V11 Features: Quick Resume | Clipboard Sprint | Clip-to-Snippet | Smart Automation | One-Click Home`);
+  console.log(`🎨 Features: Quick Resume | Clipboard Sprint | Clip-to-Snippet | Smart Automation | One-Click Home`);
   console.log(`⚡ Core Features: Performance Monitor | Advanced Search (Ctrl+K) | DevTools (F12)`);
   console.log(`🌙 ULTIMATE Features: Snippets++ | Universal Favorites | Batch | Quick Panel`);
   console.log(``);
   console.log(`📌 ULTIMATE SHORTCUTS:`);
-  console.log(`   ⚡ Quick Panel: Ctrl+Shift+Q  |  🚀 V11 Boost: Ctrl+Shift+0  |  🏠 Home: DevChef title  |  🎯 Focus Mode: Ctrl+Shift+9`);
+  console.log(`   ⚡ Quick Panel: Ctrl+Shift+Space  |  🚀 Boost: Ctrl+Shift+0  |  🏠 Home: DevChef title  |  🎯 Focus Mode: Ctrl+Shift+9`);
   console.log(`   1️⃣ Resume: Ctrl+Shift+1  |  2️⃣ Clipboard Sprint: Ctrl+Shift+2  |  3️⃣ Clip→Snippet: Ctrl+Shift+3`);
   console.log(`   ⚡ Batch: Ctrl+Shift+B  |  📜 History: Ctrl+Shift+H`);
   console.log(`   🔍 Search: Ctrl+K / Ctrl+Shift+F  |  📝 Snippets: Ctrl+B  |  🛠️ DevTools: F12`);
@@ -579,14 +634,6 @@ function setupFlowCanvasButton() {
   });
 
   header.appendChild(flowCanvasBtn);
-
-  // Keyboard shortcut
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'L') {
-      e.preventDefault();
-      showFlowCanvasDialog();
-    }
-  });
 }
 
 /**
@@ -717,7 +764,7 @@ function initializeUltimateFeatures() {
   console.log('   - Snippets Plus: Variable substitution {{var}} & templates');
   console.log('   - Universal Favorites: Unified favorites (Ctrl+Alt+F)');
   console.log('   - Productivity Engine: Batch (Ctrl+Shift+B), History (Ctrl+Shift+H)');
-  console.log('   - Quick Panel: Floating action button (Ctrl+Shift+Q)');
+  console.log('   - Quick Panel: Floating action button (Ctrl+Shift+Space)');
   console.log('   - Deep Search: Search all content (Ctrl+Shift+F)');
   console.log('   ⚡ ONE-CLICK EVERYTHING | 🎯 ZERO FRICTION | 🔥 MAX EFFICIENCY');
 }
@@ -852,12 +899,11 @@ function setupToolSearch(context) {
     }
   });
 
-  // Focus search on Ctrl+Shift+F or Cmd+Shift+F
+  // Focus the sidebar search with "/" (Ctrl+Shift+F is Deep Search, see
+  // setupKeyboardShortcuts). Keep keyboard selection state in sync.
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
-      e.preventDefault();
-      searchInput.focus();
-      searchInput.select();
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && !e.target.isContentEditable) {
       selectedToolIndex = -1;
     }
   });
@@ -874,7 +920,10 @@ function updateToolSelection(toolItems, selectedIndex) {
   toolItems.forEach((item, index) => {
     if (index === selectedIndex) {
       item.classList.add('keyboard-selected');
-      item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      item.scrollIntoView({
+        block: 'nearest',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      });
       console.log(`Selected tool: ${item.dataset.toolId}`);
     } else {
       item.classList.remove('keyboard-selected');
@@ -883,176 +932,86 @@ function updateToolSelection(toolItems, selectedIndex) {
 }
 
 /**
- * Set up keyboard shortcuts
+ * Register the app-level keyboard shortcuts with the shared registry.
+ * Feature modules (DevTools, AI Assistant, ...) register their own; the
+ * registry rejects duplicates and browser-reserved combos, so any clash
+ * shows up in the console and in the e2e "no shortcut conflicts" test.
  */
 function setupKeyboardShortcuts() {
-  document.addEventListener("keydown", (e) => {
-    // Ignore shortcuts when typing in inputs (except command palette trigger)
-    const isInput = ['INPUT', 'TEXTAREA'].includes(e.target.tagName);
+  const app = (id, combo, description, group, handler, options = {}) =>
+    shortcuts.register({
+      id: `app.${id}`, combo, description, group, handler,
+      // Ctrl+Shift chords never type a character, so they work while a field has focus.
+      allowInInput: /^(Ctrl|Meta|Cmd)\+Shift\+/i.test(combo),
+      ...options,
+    });
 
-    // Ctrl+K or Cmd+K - Open command palette (always active)
-    if ((e.ctrlKey || e.metaKey) && e.key === "k") {
-      e.preventDefault();
-      showCommandPalette(context);
-      return;
-    }
+  // Navigation
+  app('command-palette', 'Ctrl+K', 'Open command palette', 'Navigation',
+    () => showCommandPalette(context), { allowInInput: true });
+  app('deep-search', 'Ctrl+Shift+F', 'Deep search', 'Navigation',
+    () => toggleDeepSearch(context), { allowInInput: true });
+  app('focus-search', '/', 'Focus tool search', 'Navigation', () => focusToolSearch());
+  app('recent-tools', 'Ctrl+E', 'Recent tools', 'Navigation', () => showCommandPalette(context));
 
-    // Other shortcuts disabled in input fields
-    if (isInput) return;
-
-    // / - focus sidebar search for fast tool switching
-    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      focusToolSearch();
-      return;
-    }
-
-    // Ctrl+D or Cmd+D - Toggle favorite for current tool
-    if ((e.ctrlKey || e.metaKey) && e.key === "d") {
-      e.preventDefault();
-      const currentId = getCurrentToolId();
-      if (currentId) {
-        toggleFavorite(currentId);
-        renderToolList(context);
-        const tool = ToolRegistry.get(currentId);
-        notifications.success(
-          storage.isFavorite(currentId)
-            ? `Added ${tool.manifest.name} to favorites`
-            : `Removed ${tool.manifest.name} from favorites`,
-          { duration: 2000 }
-        );
-      }
-    }
-
-    // Ctrl+E or Cmd+E - Show recent tools in command palette
-    if ((e.ctrlKey || e.metaKey) && e.key === "e") {
-      e.preventDefault();
-      showCommandPalette(context);
-    }
-
-    // Ctrl+, or Cmd+, - Open settings
-    if ((e.ctrlKey || e.metaKey) && e.key === ",") {
-      e.preventDefault();
-      showSettingsDialog(context);
-    }
-
-    // ? - Show keyboard shortcuts help
-    if (e.key === "?" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      e.preventDefault();
-      showKeyboardShortcutsHelp();
-    }
-
-    // F1 - Start guided tour
-    if (e.key === "F1") {
-      e.preventDefault();
-      onboarding.startTour();
-    }
-
-    // V2.5 Shortcuts
-
-    // Ctrl+Space - Quick Actions
-    if ((e.ctrlKey || e.metaKey) && e.key === " ") {
-      e.preventDefault();
-      showQuickActionsDialog();
-    }
-
-    // Ctrl+B - Snippets Library
-    if ((e.ctrlKey || e.metaKey) && e.key === "b") {
-      e.preventDefault();
-      showSnippetsLibrary();
-    }
-
-    // Ctrl+I - Productivity Insights
-    if ((e.ctrlKey || e.metaKey) && e.key === "i") {
-      e.preventDefault();
-      showProductivityInsights();
-    }
-
-    // Ctrl+P - Pipelines
-    if ((e.ctrlKey || e.metaKey) && e.key === "p") {
-      e.preventDefault();
-      showPipelinesDialog();
-    }
-
-    // Ctrl+W - Workspaces
-    if ((e.ctrlKey || e.metaKey) && e.key === "w") {
-      e.preventDefault();
-      showWorkspaceSwitcher();
-    }
-
-    // Ctrl+Shift+S - Save current workflow snapshot
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "S") {
-      e.preventDefault();
-      saveCurrentWorkflow(context);
-    }
-
-    // Ctrl+Shift+W - Show workflow snapshots manager
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "W") {
-      e.preventDefault();
-      showWorkflowSnapshotsManager(context);
-    }
-
-    // Ctrl+Shift+F - Deep Search (always active, even in inputs)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "F") {
-      e.preventDefault();
-      toggleDeepSearch(context);
-      return;
-    }
-
-    // Ctrl+Shift+0 - Open V10 Boost Dock
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "0") {
-      e.preventDefault();
-      openV8BoostDock();
-      return;
-    }
-
-    // Ctrl+Shift+9 - Toggle Focus Mode
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "9") {
-      e.preventDefault();
-      toggleFocusMode();
-      return;
-    }
-
-    // Ctrl+Shift+1 - Quick Resume (last used tool)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "1") {
-      e.preventDefault();
-      quickResumeLastTool();
-      return;
-    }
-
-    // Ctrl+Shift+2 - Clipboard Sprint (open quick input and process clipboard)
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "2") {
-      e.preventDefault();
-      runClipboardSprint();
-      return;
-    }
-
-    // Ctrl+Shift+3 - Save clipboard as snippet
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "3") {
-      e.preventDefault();
-      captureClipboardToSnippet();
-      return;
-    }
-
-    // Ctrl+Shift+. - Toggle adaptive clarity mode
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === ".") {
-      e.preventDefault();
-      toggleAdaptiveClarity();
-      return;
-    }
-
-    // Ctrl+Shift+L - Toggle compact sidebar
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
-      e.preventDefault();
-      toggleCompactSidebar();
-      return;
-    }
+  // Actions
+  app('toggle-favorite', 'Ctrl+D', 'Toggle favorite', 'Actions', () => {
+    const currentId = getCurrentToolId();
+    if (!currentId) return;
+    toggleFavorite(currentId);
+    renderToolList(context);
+    const tool = ToolRegistry.get(currentId);
+    notifications.success(
+      storage.isFavorite(currentId)
+        ? `Added ${tool.manifest.name} to favorites`
+        : `Removed ${tool.manifest.name} from favorites`,
+      { duration: 2000 }
+    );
   });
+  app('settings', 'Ctrl+,', 'Open settings', 'Actions', () => showSettingsDialog(context));
+  app('help', '?', 'Show shortcuts help', 'Actions', () => showKeyboardShortcutsHelp());
+  app('tour', 'F1', 'Guided tour', 'Actions', () => onboarding.startTour());
+
+  // Panels
+  app('quick-actions', 'Ctrl+Space', 'Quick Actions', 'Panels', () => showQuickActionsDialog());
+  app('snippets', 'Ctrl+B', 'Snippets library', 'Panels', () => showSnippetsLibrary());
+  app('insights', 'Ctrl+I', 'Productivity insights', 'Panels', () => showProductivityInsights());
+  app('pipelines', 'Ctrl+P', 'Pipelines', 'Panels', () => showPipelinesDialog());
+  // Ctrl+W / Ctrl+Shift+W close the tab in every browser and cannot be overridden.
+  app('workspaces', 'Ctrl+Shift+K', 'Workspaces', 'Panels', () => showWorkspaceSwitcher());
+  app('boost-dock', 'Ctrl+Shift+0', 'Boost dock', 'Panels', () => openV8BoostDock());
+
+  // Workflow snapshots
+  app('save-snapshot', 'Ctrl+Shift+S', 'Save workflow snapshot', 'Workflow',
+    () => saveCurrentWorkflow(context));
+  app('snapshots-manager', 'Ctrl+Shift+G', 'Workflow snapshots manager', 'Workflow',
+    () => showWorkflowSnapshotsManager(context));
+
+  // View & productivity
+  app('focus-mode', 'Ctrl+Shift+9', 'Toggle focus mode', 'View', () => toggleFocusMode());
+  app('quick-resume', 'Ctrl+Shift+1', 'Resume last tool', 'Productivity', () => quickResumeLastTool());
+  app('clipboard-sprint', 'Ctrl+Shift+2', 'Clipboard sprint', 'Productivity', () => runClipboardSprint());
+  app('clipboard-snippet', 'Ctrl+Shift+3', 'Save clipboard as snippet', 'Productivity',
+    () => captureClipboardToSnippet());
+  app('adaptive-clarity', 'Ctrl+Shift+.', 'Toggle adaptive clarity', 'View', () => toggleAdaptiveClarity());
+  app('compact-sidebar', 'Ctrl+Shift+E', 'Toggle compact sidebar', 'View', () => toggleCompactSidebar());
+  app('flow-canvas', 'Ctrl+Shift+L', 'Visual Flow Canvas', 'Panels', () => showFlowCanvasDialog(),
+    { allowInInput: true });
+  app('debug-console', 'Ctrl+`', 'Toggle debug console', 'Developer', () => debugConsole.toggle(),
+    { allowInInput: true });
+
+  // Documented but not key-bound by the registry
+  const info = (id, label, description, group) =>
+    shortcuts.register({ id: `info.${id}`, label, description, group, helpOnly: true });
+  info('navigate', '\u2191 / \u2193', 'Navigate command palette or tool list', 'Navigation');
+  info('select', 'Enter', 'Select tool', 'Navigation');
+  info('context-favorite', 'Right click', 'Toggle favorite (sidebar)', 'Actions');
 }
 
 function focusToolSearch() {
   const searchInput = document.querySelector('#tool-search');
   if (!searchInput) return;
+  revealSidebar();
   searchInput.focus();
   searchInput.select();
 }
@@ -1066,7 +1025,7 @@ function setupGuidedOnboarding() {
   const themeBtn = document.querySelector('#theme-toggle');
 
   if (searchInput) {
-    searchInput.setAttribute('data-shortcut', 'Ctrl+Shift+F');
+    searchInput.setAttribute('data-shortcut', '/');
   }
 
   if (themeBtn) {
@@ -1207,8 +1166,8 @@ function setupV10ProductivityRail() {
     rail.className = 'v10-productivity-rail';
     rail.innerHTML = `
       <div class="v10-rail-header">
-        <span class="v10-rail-title">V11 Productivity</span>
-        <span class="v10-rail-shortcuts">/ • Ctrl+K • Ctrl+Shift+L</span>
+        <span class="v10-rail-title">Productivity</span>
+        <span class="v10-rail-shortcuts">/ • Ctrl+K • Ctrl+Shift+E</span>
       </div>
       <div class="v10-rail-actions">
         <button class="v10-rail-btn" data-v10-action="resume" interestfor="tooltip" data-tooltip="Open last tool">Resume</button>
@@ -1253,7 +1212,7 @@ function setupV8BoostDock() {
   dock.className = 'v8-boost-dock';
   dock.innerHTML = `
     <div class="v8-boost-header">
-      <h3>V11 Boost</h3>
+      <h3>Boost</h3>
       <button class="v8-boost-close" type="button" interestfor="tooltip" data-tooltip="Hide dock">✕</button>
     </div>
     <p class="v8-boost-copy">Run high-impact actions in one click.</p>
@@ -1268,7 +1227,7 @@ function setupV8BoostDock() {
 
   document.body.appendChild(dock);
 
-  const hidden = localStorage.getItem('devchef-v8-boost-hidden') === 'true';
+  const hidden = localStorage.getItem('devchef-v8-boost-hidden') !== 'false';
   if (hidden) {
     dock.classList.add('hidden');
   } else {
@@ -1324,20 +1283,20 @@ function quickResumeLastTool() {
     openTool(lastToolId, context);
     const tool = ToolRegistry.get(lastToolId);
     const toolName = tool?.manifest?.name || lastToolId;
-    notifications.success(`V11 Resume: ${toolName}`, { duration: 1800 });
+    notifications.success(`Resume: ${toolName}`, { duration: 1800 });
     return;
   }
   showCommandPalette(context);
-  notifications.info('V11 Resume: no recent tool found, opened Command Palette', { duration: 2200 });
+  notifications.info('Resume: no recent tool found, opened Command Palette', { duration: 2200 });
 }
 
 async function runClipboardSprint() {
   try {
     await quickInput.open();
-    notifications.success('V11 Sprint: clipboard loaded into Quick Input', { duration: 1800 });
+    notifications.success('Sprint: clipboard loaded into Quick Input', { duration: 1800 });
   } catch (error) {
     quickInput.toggle();
-    notifications.info('V11 Sprint: opened Quick Input', { duration: 1800 });
+    notifications.info('Sprint: opened Quick Input', { duration: 1800 });
   }
 }
 
@@ -1353,16 +1312,16 @@ async function captureClipboardToSnippet() {
     const snippet = snippetManager.createSnippet({
       title: `Clipboard ${new Date().toLocaleTimeString()}`,
       content: text,
-      description: 'Captured via V11 Clip-to-Snippet',
+      description: 'Captured via Clip-to-Snippet',
       language: 'text',
       category: 'Captured',
       toolId: currentToolId || null,
       tags: ['clipboard', 'v10']
     });
 
-    notifications.success(`V11 Clip→Snippet: saved "${snippet.title}"`, { duration: 2200 });
+    notifications.success(`Clip→Snippet: saved "${snippet.title}"`, { duration: 2200 });
   } catch (error) {
-    notifications.error('V11 Clip→Snippet failed: clipboard access denied');
+    notifications.error('Clip→Snippet failed: clipboard access denied');
   }
 }
 
@@ -1397,6 +1356,8 @@ function setupAdaptiveClarity() {
   clarityBtn?.addEventListener('click', toggleAdaptiveClarity);
 
   const syncDeepFocus = () => {
+    // Programmatic autofocus (core/tool-ux.js) must not dim the sidebar before the user interacts.
+    if (body.dataset.uxAutofocus) return;
     const active = document.activeElement;
     const isEditor = active && (
       active.tagName === 'INPUT' ||
@@ -1507,10 +1468,7 @@ function toggleTheme() {
  * Update theme toggle icon
  */
 function updateThemeIcon(theme) {
-  const icon = document.querySelector('.theme-icon');
-  if (icon) {
-    icon.textContent = theme === 'light' ? '🌙' : '☀️';
-  }
+  setThemeIcon(theme);
 }
 
 /**
@@ -1601,14 +1559,6 @@ function setupDebugConsole() {
 
   toggleBtn.addEventListener('click', () => {
     debugConsole.toggle();
-  });
-
-  // Add keyboard shortcut for console (Ctrl+` or Cmd+`)
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === '`') {
-      e.preventDefault();
-      debugConsole.toggle();
-    }
   });
 }
 
@@ -1741,6 +1691,16 @@ function showSettingsDialog(context) {
  * Show keyboard shortcuts help
  */
 function showKeyboardShortcutsHelp() {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  const groupsHtml = shortcuts.getHelpGroups({ mac }).map(({ group, items }) => `
+    <div class="shortcut-group">
+      <h4>${escapeHtml(group)}</h4>
+      ${items.map(item => `
+        <div class="shortcut-item">
+          ${item.keys.map(key => `<kbd>${escapeHtml(key)}</kbd>`).join(' / ')} <span>${escapeHtml(item.description)}</span>
+        </div>`).join('')}
+    </div>`).join('');
+
   const dialog = document.createElement('div');
   dialog.className = 'notification-dialog shortcuts-dialog';
   dialog.innerHTML = `
@@ -1750,46 +1710,7 @@ function showKeyboardShortcutsHelp() {
         <h3>Keyboard Shortcuts</h3>
       </div>
       <div class="notification-dialog-body shortcuts-body">
-        <div class="shortcut-group">
-          <h4>Navigation</h4>
-          <div class="shortcut-item">
-            <kbd>Ctrl+K</kbd> <span>Open command palette</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Ctrl+Shift+F</kbd> <span>Focus search</span>
-            <kbd>Ctrl+Alt+F</kbd> <span>Show favorites</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Ctrl+E</kbd> <span>Recent tools</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>↑ / ↓</kbd> <span>Navigate command palette</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Enter</kbd> <span>Select tool</span>
-          </div>
-        </div>
-        <div class="shortcut-group">
-          <h4>Actions</h4>
-          <div class="shortcut-item">
-            <kbd>Ctrl+D</kbd> <span>Toggle favorite</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Right Click</kbd> <span>Toggle favorite (sidebar)</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>Ctrl+,</kbd> <span>Open settings</span>
-          </div>
-        </div>
-        <div class="shortcut-group">
-          <h4>Developer</h4>
-          <div class="shortcut-item">
-            <kbd>Ctrl+\`</kbd> <span>Toggle debug console</span>
-          </div>
-          <div class="shortcut-item">
-            <kbd>?</kbd> <span>Show shortcuts help</span>
-          </div>
-        </div>
+        ${groupsHtml}
         <div class="shortcut-note">
           <em>Note: Use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd> on macOS</em>
         </div>

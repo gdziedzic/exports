@@ -6,7 +6,7 @@ async function openPromptForge(page) {
   });
 
   await page.goto('/');
-  await page.waitForSelector('#tool-list', { timeout: 10000 });
+  await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
   const searchBox = page.locator('#tool-search');
   await searchBox.fill('prompt forge');
@@ -76,7 +76,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('format slot opens and shows format pills', async ({ page }) => {
     await page.locator('#pf-format-slot .pf-slot-toggle').click();
-    const pills = page.locator('#pf-format-pills .pf-pill');
+    const pills = page.locator('#pf-format-pills .tool-chip');
     await expect(pills.first()).toBeVisible();
     expect(await pills.count()).toBeGreaterThan(3);
   });
@@ -85,7 +85,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('role pills render with correct labels', async ({ page }) => {
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    const pills = page.locator('#pf-role-pills .pf-pill');
+    const pills = page.locator('#pf-role-pills .tool-chip');
     expect(await pills.count()).toBeGreaterThan(3);
     await expect(pills.filter({ hasText: 'Senior Dev' })).toBeVisible();
     await expect(pills.filter({ hasText: 'Reviewer' })).toBeVisible();
@@ -94,7 +94,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('selecting a role pill marks it active and updates summary', async ({ page }) => {
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    const pill = page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Senior Dev' });
+    const pill = page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Senior Dev' });
     await pill.click();
     await expect(pill).toHaveClass(/active/);
     await expect(page.locator('#pf-role-summary')).toHaveText('Senior Dev');
@@ -103,7 +103,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('clicking the same active pill deselects it', async ({ page }) => {
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    const pill = page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Senior Dev' });
+    const pill = page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Senior Dev' });
     await pill.click();
     await expect(pill).toHaveClass(/active/);
     await pill.click();
@@ -113,10 +113,10 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('only one role pill is active at a time', async ({ page }) => {
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    await page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Senior Dev' }).click();
-    await page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Architect' }).click();
+    await page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Senior Dev' }).click();
+    await page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Architect' }).click();
 
-    const activePills = page.locator('#pf-role-pills .pf-pill.active');
+    const activePills = page.locator('#pf-role-pills .tool-chip.active');
     expect(await activePills.count()).toBe(1);
     await expect(activePills).toHaveText('Architect');
   });
@@ -125,7 +125,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
   test('selecting a format pill updates the summary', async ({ page }) => {
     await page.locator('#pf-format-slot .pf-slot-toggle').click();
-    await page.locator('#pf-format-pills .pf-pill').filter({ hasText: 'Bullets' }).click();
+    await page.locator('#pf-format-pills .tool-chip').filter({ hasText: 'Bullets' }).click();
     await expect(page.locator('#pf-format-summary')).toHaveText('Bullets');
     await expect(page.locator('#pf-format-slot')).toHaveClass(/filled/);
   });
@@ -161,13 +161,13 @@ test.describe('Prompt Forge — Slots UI', () => {
   test('clear resets all slots', async ({ page }) => {
     await page.locator('#pf-task').fill('Test task');
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    await page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Senior Dev' }).click();
+    await page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Senior Dev' }).click();
 
     await page.locator('#pf-clear-btn').click();
 
     await expect(page.locator('#pf-task')).toHaveValue('');
     await expect(page.locator('#pf-role-slot')).not.toHaveClass(/filled/);
-    await expect(page.locator('#pf-role-pills .pf-pill.active')).toHaveCount(0);
+    await expect(page.locator('#pf-role-pills .tool-chip.active')).toHaveCount(0);
   });
 
   // ── Save / load templates ─────────────────────────────────────────────────
@@ -198,7 +198,7 @@ test.describe('Prompt Forge — Slots UI', () => {
     // Set up and save
     await page.locator('#pf-task').fill('Saved task text');
     await page.locator('#pf-role-slot .pf-slot-toggle').click();
-    await page.locator('#pf-role-pills .pf-pill').filter({ hasText: 'Architect' }).click();
+    await page.locator('#pf-role-pills .tool-chip').filter({ hasText: 'Architect' }).click();
     await page.locator('#pf-save-btn').click();
     await page.locator('#pf-template-name-input').fill('Arch Template');
     await page.locator('#pf-dialog-confirm').click();
@@ -209,7 +209,7 @@ test.describe('Prompt Forge — Slots UI', () => {
 
     await page.locator('#pf-templates-strip .pf-template-chip-name').filter({ hasText: 'Arch Template' }).click();
     await expect(page.locator('#pf-task')).toHaveValue('Saved task text');
-    await expect(page.locator('#pf-role-pills .pf-pill.active')).toHaveText('Architect');
+    await expect(page.locator('#pf-role-pills .tool-chip.active')).toHaveText('Architect');
   });
 
   test('deleting a template removes it from the strip', async ({ page }) => {

@@ -22,7 +22,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Clean, trim, and transform text strings",
+    "version": "1.0.0"
   },
   {
     "file": "base64-tool.html",
@@ -46,7 +48,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Encode and decode Base64 strings",
+    "version": "1.0.0"
   },
   {
     "file": "url-encoder.html",
@@ -70,7 +74,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Encode and decode URLs and URL components",
+    "version": "1.0.0"
   },
   {
     "file": "uuid-generator.html",
@@ -93,7 +99,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Generate random UUIDs (v4)",
+    "version": "1.0.0"
   },
   {
     "file": "hash-generator.html",
@@ -118,7 +126,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Generate MD5, SHA-1, and SHA-256 hashes",
+    "version": "1.0.0"
   },
   {
     "file": "timestamp-converter.html",
@@ -143,7 +153,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Convert between Unix timestamps and human-readable dates",
+    "version": "1.0.0"
   },
   {
     "file": "regex-tester.html",
@@ -167,7 +179,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Test and debug regular expressions",
+    "version": "1.0.0"
   },
   {
     "file": "config-manager.html",
@@ -190,7 +204,9 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Manage DevChef configuration and settings",
+    "version": "1.0.0"
   },
   {
     "file": "tool-shell-demo.html",
@@ -214,31 +230,15 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "unit"
-  },
-  {
-    "file": "html-converter.html",
-    "id": "html-converter",
-    "name": "HTML Converter",
-    "category": "DevChef",
-    "tags": [
-      "html",
-      "entities",
-      "escape",
-      "unescape"
-    ],
-    "aliases": [
-      "html entities",
-      "escape html",
-      "unescape html"
-    ],
-    "examples": [
-      "Encode HTML entities",
-      "Decode pasted markup"
-    ],
-    "maturity": "stable",
-    "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "unit",
+    "description": "Reference implementation for reusable tool shell helpers",
+    "version": "1.0.0",
+    "keywords": [
+      "shell",
+      "components",
+      "demo",
+      "developer"
+    ]
   },
   {
     "file": "json-formatter.html",
@@ -262,7 +262,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Format, validate, and beautify JSON data",
+    "version": "1.0.0"
   },
   {
     "file": "color-picker.html",
@@ -286,7 +288,9 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Convert color formats, generate harmonious themes, and discover color palettes",
+    "version": "2.0.0"
   },
   {
     "file": "jwt-decoder.html",
@@ -310,7 +314,14 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Decode and inspect JSON Web Tokens",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#input",
+      "run": "#decode-btn",
+      "live": true
+    }
   },
   {
     "file": "sql-formatter.html",
@@ -339,7 +350,17 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "unit"
+    "testCoverage": "unit",
+    "description": "Format and beautify SQL queries with configurable layout, casing and dialect options",
+    "version": "2.0.0",
+    "ux": {
+      "collapse": [
+        {
+          "selector": ".panes .chips",
+          "label": "Example statements"
+        }
+      ]
+    }
   },
   {
     "file": "csv-json-converter.html",
@@ -363,7 +384,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Convert between CSV and JSON formats bidirectionally",
+    "version": "1.0.0"
   },
   {
     "file": "diff-checker.html",
@@ -387,7 +410,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Compare two text blocks and visualize differences",
+    "version": "1.0.0"
   },
   {
     "file": "table-schema-generator.html",
@@ -411,7 +436,15 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Generate SQL Server table schemas with columns, constraints, and indexes",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#json-schema-input",
+      "run": "#generate-btn",
+      "live": true,
+      "liveDelay": 700
+    }
   },
   {
     "file": "sql-data-generator.html",
@@ -435,7 +468,13 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Generate INSERT statements with realistic test data",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#json-schema-input",
+      "run": "#generate-btn"
+    }
   },
   {
     "file": "connection-string-builder.html",
@@ -459,7 +498,15 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Build and test SQL Server connection strings",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#existing-connection-string",
+      "run": "#import-connection-string-btn",
+      "live": true,
+      "liveDelay": 600
+    }
   },
   {
     "file": "tsql-snippets.html",
@@ -483,7 +530,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Quick reference library for common T-SQL patterns and snippets",
+    "version": "1.0.0"
   },
   {
     "file": "sql-join-helper.html",
@@ -507,7 +556,15 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Visual SQL JOIN builder with relationship mapping",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#existing-query-input",
+      "run": "#import-query-btn",
+      "live": true,
+      "liveDelay": 600
+    }
   },
   {
     "file": "json-schema-loader.html",
@@ -531,7 +588,9 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Load database schema from SQL results or generate example schemas for testing",
+    "version": "1.0.0"
   },
   {
     "file": "template-transform.html",
@@ -555,7 +614,17 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Transform data using Jinja2-style templates with live preview",
+    "version": "1.0.0",
+    "ux": {
+      "collapse": [
+        {
+          "selector": ".template-toolbar",
+          "label": "Template snippets (variables, loops, filters)"
+        }
+      ]
+    }
   },
   {
     "file": "bimble-transforms.html",
@@ -579,31 +648,17 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
-  },
-  {
-    "file": "code-transformer.html",
-    "id": "code-transformer",
-    "name": "Code Transformer",
-    "category": "Development",
-    "tags": [
-      "code",
-      "transform",
-      "developer",
-      "refactor"
-    ],
-    "aliases": [
-      "code converter",
-      "case converter",
-      "code cleanup"
-    ],
-    "examples": [
-      "Transform code casing",
-      "Convert code snippets"
-    ],
-    "maturity": "beta",
-    "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Text manipulation and code generation using pattern-based transformation",
+    "version": "1.0.0",
+    "ux": {
+      "collapse": [
+        {
+          "selector": ".quick-examples",
+          "label": "Quick examples"
+        }
+      ]
+    }
   },
   {
     "file": "data-pipeline-studio.html",
@@ -627,7 +682,9 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Visual ETL/data transformation tool with multi-format support, filtering, aggregations, and code generation",
+    "version": "1.0.0"
   },
   {
     "file": "kql-builder.html",
@@ -651,7 +708,18 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "e2e"
+    "testCoverage": "e2e",
+    "description": "Kusto Query Language builder for Azure Monitor, Log Analytics, and Application Insights with common snippets",
+    "version": "1.0.0",
+    "ux": {
+      "collapse": [
+        {
+          "selector": ".snippet-categories .category:nth-child(n+5)",
+          "label": "More snippets (monitoring, App Insights)",
+          "group": true
+        }
+      ]
+    }
   },
   {
     "file": "curl-builder.html",
@@ -675,7 +743,26 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Build and test HTTP requests with cURL command generator for APIs, webhooks, and HTTP endpoints",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#existing-curl-input",
+      "run": "#import-curl-btn",
+      "live": true,
+      "liveDelay": 600,
+      "collapse": [
+        {
+          "selector": ".scenario-categories .category:nth-child(n+2)",
+          "label": "More scenarios (auth, upload, webhooks, testing)",
+          "group": true
+        },
+        {
+          "selector": ".examples-section",
+          "label": "Tips and examples"
+        }
+      ]
+    }
   },
   {
     "file": "line-operations.html",
@@ -699,7 +786,9 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Powerful line-by-line text operations: prefix, suffix, sort, filter, and more",
+    "version": "1.0.0"
   },
   {
     "file": "quick-calc.html",
@@ -723,7 +812,9 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Programmer's calculator: expressions, base conversion, bit ops, units - the only tool you need",
+    "version": "1.0.0"
   },
   {
     "file": "fix-parser.html",
@@ -748,7 +839,24 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Advanced FIX protocol parser with repeating groups, message builder, and session log analysis",
+    "keywords": [
+      "fix",
+      "parser",
+      "financial",
+      "protocol",
+      "trading",
+      "message",
+      "decoder",
+      "builder",
+      "session"
+    ],
+    "ux": {
+      "primary": "#fix-input",
+      "run": "#parse-btn",
+      "live": true
+    }
   },
   {
     "file": "http-mock-api.html",
@@ -773,7 +881,18 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
+    "testCoverage": "manual-smoke",
+    "description": "Create and manage mock REST API endpoints with custom responses",
+    "keywords": [
+      "http",
+      "api",
+      "mock",
+      "rest",
+      "server",
+      "json",
+      "endpoint",
+      "testing"
+    ]
   },
   {
     "file": "extractor-v5.html",
@@ -798,56 +917,25 @@
     ],
     "maturity": "beta",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
-  },
-  {
-    "file": "sql-emmet-ultimate.html",
-    "id": "sql-emmet-ultimate",
-    "name": "SQL Emmet ULTIMATE",
-    "category": "Database",
-    "tags": [
-      "sql",
-      "emmet",
-      "database",
-      "generation"
+    "testCoverage": "manual-smoke",
+    "description": "Ultimate extraction tool with fixed tests, scrollable results, enhanced search, and 60+ validated patterns",
+    "version": "5.0.0",
+    "keywords": [
+      "extract",
+      "regex",
+      "test",
+      "validate",
+      "search",
+      "ultimate"
     ],
-    "aliases": [
-      "sql emmet",
-      "query shorthand",
-      "sql generator"
-    ],
-    "examples": [
-      "Expand SQL shorthand",
-      "Generate query skeleton"
-    ],
-    "maturity": "beta",
-    "lastUpdated": "2026-04-23",
-    "testCoverage": "manual-smoke"
-  },
-  {
-    "file": "ai-prompt-builder.html",
-    "id": "ai-prompt-builder",
-    "name": "AI Prompt Builder",
-    "category": "Developer Tools",
-    "tags": [
-      "ai",
-      "prompt",
-      "llm",
-      "template",
-      "chatgpt"
-    ],
-    "aliases": [
-      "prompt builder",
-      "llm prompt",
-      "chatgpt prompt"
-    ],
-    "examples": [
-      "Choose quick-start recipe",
-      "Draft prompt from common workflow"
-    ],
-    "maturity": "stable",
-    "lastUpdated": "2026-04-23",
-    "testCoverage": "e2e"
+    "ux": {
+      "collapse": [
+        {
+          "selector": ".quick-actions",
+          "label": "Developer actions (tests, validation, performance)"
+        }
+      ]
+    }
   },
   {
     "file": "prompt-forge.html",
@@ -872,6 +960,102 @@
     ],
     "maturity": "stable",
     "lastUpdated": "2026-04-23",
-    "testCoverage": "e2e"
+    "testCoverage": "e2e",
+    "description": "Advanced prompt engineering with reusable strategy patterns, few-shot examples, chain-of-thought, and template import/export",
+    "version": "13.0.0",
+    "keywords": [
+      "prompt",
+      "ai",
+      "advanced",
+      "chain-of-thought",
+      "few-shot",
+      "examples",
+      "engineering",
+      "llm",
+      "claude",
+      "chatgpt"
+    ],
+    "ux": {
+      "primary": "#pf-task"
+    }
+  },
+  {
+    "file": "format-converter.html",
+    "id": "format-converter",
+    "name": "Format Converter",
+    "category": "Data",
+    "tags": [
+      "json",
+      "yaml",
+      "xml",
+      "toml",
+      "convert",
+      "jsonpath",
+      "query"
+    ],
+    "aliases": [
+      "yaml to json",
+      "json to yaml",
+      "xml to json",
+      "toml to json",
+      "jsonpath",
+      "jq"
+    ],
+    "examples": [
+      "Convert YAML config to JSON",
+      "Extract a value with $.store.book[0].title",
+      "Turn XML into YAML"
+    ],
+    "maturity": "stable",
+    "lastUpdated": "2026-04-23",
+    "testCoverage": "automated",
+    "description": "Convert between JSON, YAML, XML and TOML, and extract values with a JSONPath query",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#input",
+      "run": "#convert-btn"
+    }
+  },
+  {
+    "file": "table-parser.html",
+    "id": "table-parser",
+    "name": "Table Parser",
+    "category": "Data",
+    "tags": [
+      "table",
+      "csv",
+      "sql",
+      "ssms",
+      "markdown",
+      "grid",
+      "columns"
+    ],
+    "aliases": [
+      "ssms results to csv",
+      "grid to insert",
+      "docker ps to json",
+      "text to table",
+      "fixed width"
+    ],
+    "examples": [
+      "Paste SSMS results and get INSERT statements",
+      "Turn docker ps output into JSON",
+      "Convert a Markdown table to CSV"
+    ],
+    "maturity": "stable",
+    "lastUpdated": "2026-04-23",
+    "testCoverage": "automated",
+    "description": "Paste any table-like text (SSMS results, console output, Markdown, CSV) and get clean CSV, JSON, SQL INSERTs or Markdown",
+    "version": "1.0.0",
+    "ux": {
+      "primary": "#input",
+      "run": "#parse-btn",
+      "collapse": [
+        {
+          "selector": ".tp-advanced",
+          "label": "Parsing options (layout, delimiter, header, types)"
+        }
+      ]
+    }
   }
 ]

@@ -146,10 +146,10 @@ class FlowCanvas {
 
     const categories = {
       'Text & Encoding': ['base64', 'url-encoder', 'hash-generator', 'string-cleaner'],
-      'Data Formats': ['json-formatter', 'csv-json-converter', 'html-converter'],
+      'Data Formats': ['json-formatter', 'csv-json-converter'],
       'Developer Tools': ['jwt-decoder', 'uuid-generator', 'timestamp-converter', 'regex-tester'],
       'SQL & Database': ['sql-formatter', 'sql-data-generator'],
-      'Advanced': ['template-transform', 'code-transformer', 'data-pipeline-studio']
+      'Advanced': ['template-transform', 'data-pipeline-studio']
     };
 
     for (const [category, tools] of Object.entries(categories)) {
@@ -945,7 +945,7 @@ class FlowCanvas {
       created: Date.now()
     };
 
-    const pipelines = JSON.parse(localStorage.getItem('devchef-flow-pipelines') || '[]');
+    const pipelines = this.readSavedPipelines();
     pipelines.push(pipeline);
     localStorage.setItem('devchef-flow-pipelines', JSON.stringify(pipelines));
 
@@ -953,10 +953,23 @@ class FlowCanvas {
   }
 
   /**
+   * Read saved pipelines, tolerating missing or corrupted storage.
+   */
+  readSavedPipelines() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('devchef-flow-pipelines') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.warn('Saved pipelines are unreadable, ignoring them:', error);
+      return [];
+    }
+  }
+
+  /**
    * Load pipeline
    */
   loadPipeline() {
-    const pipelines = JSON.parse(localStorage.getItem('devchef-flow-pipelines') || '[]');
+    const pipelines = this.readSavedPipelines();
 
     if (pipelines.length === 0) {
       alert('No saved pipelines');

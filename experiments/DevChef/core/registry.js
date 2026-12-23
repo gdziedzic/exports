@@ -22,6 +22,17 @@ export const ToolRegistry = {
   },
 
   /**
+   * Resolve a tool with its module evaluated (modules load lazily).
+   * @param {string} id - Tool ID
+   * @returns {Promise<Object|null>}
+   */
+  async load(id) {
+    const tool = this.get(id);
+    if (tool && !tool.module && typeof tool.loadModule === 'function') await tool.loadModule();
+    return tool;
+  },
+
+  /**
    * Get all tool manifests
    * @returns {Array} Array of tool manifests
    */

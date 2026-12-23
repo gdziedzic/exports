@@ -1,241 +1,272 @@
 /**
- * DevChef V7 - Service Worker
- * Full offline PWA support with intelligent caching & performance optimization
+ * DevChef - Service Worker
+ * Offline PWA support: precached app shell, stale-while-revalidate for assets,
+ * network-first for everything else.
+ *
+ * All URLs are resolved against the service worker's own location so the app
+ * works from the site root as well as from a sub-path.
  */
 
-const CACHE_VERSION = 'devchef-v11.5.0';
+const CACHE_VERSION = 'devchef-v12.0.0';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const TOOLS_CACHE = `${CACHE_VERSION}-tools`;
 
-// Files to cache immediately on install
+// App shell: every file here MUST exist. If one is missing the install fails
+// loudly (and the previous worker stays active) instead of shipping a broken
+// offline cache. tests/unit/service-worker.test.js keeps this list honest.
 const STATIC_FILES = [
-  '/',
-  '/index.html',
-  '/app.js',
-  '/app.css',
-  '/core/registry.js',
-  '/core/loader.js',
-  '/core/state.js',
-  '/core/ui.js',
-  '/core/console.js',
-  '/core/storage.js',
-  '/core/search.js',
-  '/core/notifications.js',
-  '/core/clipboard.js',
-  '/core/pipeline.js',
-  '/core/snippets.js',
-  '/core/workspace.js',
-  '/core/analytics.js',
-  '/core/quickactions.js',
-  '/core/errorhandler.js',
-  '/core/backup.js',
-  '/core/onboarding.js',
-  '/core/validator.js',
-  '/core/performance.js',
-  '/tools/index.json'
+  './',
+  'index.html',
+  'app.js',
+  'app.css',
+  'manifest.json',
+  'favicon.ico',
+  'icon-144.png',
+  'icon-192.png',
+  'icon-512.png',
+  'core/deepsearch.css',
+  'tools/shared-styles.css',
+  'tools/index.json',
+  'core/aiassistant.js',
+  'core/analytics.js',
+  'core/automation.js',
+  'core/clipboard.js',
+  'core/collaboration.js',
+  'core/components.js',
+  'core/console.js',
+  'core/contextengine.js',
+  'core/databridge.js',
+  'core/deepsearch-ui.js',
+  'core/devtools.js',
+  'core/errorboundary.js',
+  'core/flowcanvas.js',
+  'core/loader.js',
+  'core/multiplier.js',
+  'core/notifications.js',
+  'core/onboarding.js',
+  'core/perfmonitor.js',
+  'core/pipeline.js',
+  'core/productivityengine.js',
+  'core/prompt-slots.js',
+  'core/quickactions.js',
+  'core/quickinput.js',
+  'core/quickpanel.js',
+  'core/registry.js',
+  'core/search-unified.js',
+  'core/shortcuts.js',
+  'core/snippets.js',
+  'core/snippetsplus.js',
+  'core/state.js',
+  'core/statemanager.js',
+  'core/storage.js',
+  'core/tool-health.js',
+  'core/tool-metadata.js',
+  'core/tool-presets.js',
+  'core/tool-shell.js',
+  'core/tool-ux.js',
+  'core/sidebar-ux.js',
+  'core/icons.js',
+  'core/v12.css',
+  'core/formats.js',
+  'core/table-parse.js',
+  'core/tool-utils.js',
+  'core/toolbuilder.js',
+  'core/toolorchestrator.js',
+  'core/ui.js',
+  'core/uiengine.js',
+  'core/universalfavorites.js',
+  'core/v7-ux.js',
+  'core/workflowsnapshots.js',
+  'core/workspace.js'
 ];
 
 // Maximum cache sizes
 const MAX_DYNAMIC_CACHE_SIZE = 50;
 const MAX_TOOLS_CACHE_SIZE = 100;
 
+const scopeUrl = (path) => new URL(path, self.registration.scope);
+const scopePath = () => new URL(self.registration.scope).pathname;
+
 /**
- * Install event - cache static files
+ * Install - precache the app shell. Tools are precached best-effort so a
+ * single bad tool never blocks the install.
  */
 self.addEventListener('install', (event) => {
-  console.log('Service Worker: Installing...');
+  event.waitUntil((async () => {
+    const staticCache = await caches.open(STATIC_CACHE);
+    await staticCache.addAll(STATIC_FILES.map((path) => scopeUrl(path).href));
 
-  event.waitUntil(
-    caches.open(STATIC_CACHE)
-      .then((cache) => {
-        console.log('Service Worker: Caching static files');
-        return cache.addAll(STATIC_FILES);
-      })
-      .then(() => {
-        console.log('Service Worker: Installed successfully');
-        return self.skipWaiting();
-      })
-      .catch((error) => {
-        console.error('Service Worker: Installation failed', error);
-      })
-  );
+    try {
+      const response = await fetch(scopeUrl('tools/index.json').href);
+      const entries = response.ok ? await response.json() : [];
+      const files = (Array.isArray(entries) ? entries : [])
+        .map((entry) => (typeof entry === 'string' ? entry : entry && entry.file))
+        .filter((file) => typeof file === 'string' && file.endsWith('.html'));
+      const toolsCache = await caches.open(TOOLS_CACHE);
+      await Promise.allSettled(
+        files.map((file) => toolsCache.add(scopeUrl(`tools/${file}`).href))
+      );
+    } catch (error) {
+      console.warn('Service Worker: tool precache skipped', error);
+    }
+    // No skipWaiting() here: the page asks for it (SKIP_WAITING message) so an
+    // update never reloads the app underneath the user.
+  })());
 });
 
 /**
- * Activate event - clean up old caches
+ * Activate - drop caches from older versions and take control.
  */
 self.addEventListener('activate', (event) => {
-  console.log('Service Worker: Activating...');
-
-  event.waitUntil(
-    caches.keys()
-      .then((cacheNames) => {
-        return Promise.all(
-          cacheNames
-            .filter((cacheName) => {
-              // Remove old caches that don't match current version
-              return cacheName.startsWith('devchef-') &&
-                     !cacheName.startsWith(CACHE_VERSION);
-            })
-            .map((cacheName) => {
-              console.log(`Service Worker: Deleting old cache ${cacheName}`);
-              return caches.delete(cacheName);
-            })
-        );
-      })
-      .then(() => {
-        console.log('Service Worker: Activated');
-        return self.clients.claim();
-      })
-  );
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(
+      names
+        .filter((name) => name.startsWith('devchef-') && !name.startsWith(`${CACHE_VERSION}-`))
+        .map((name) => caches.delete(name))
+    );
+    await self.clients.claim();
+  })());
 });
 
 /**
- * Fetch event - serve from cache with network fallback
+ * Fetch routing
  */
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+
+  if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
+  if (!url.protocol.startsWith('http') || url.origin !== self.location.origin) return;
 
-  // Skip non-GET requests
-  if (request.method !== 'GET') {
-    return;
-  }
-
-  // Skip chrome-extension and other non-http(s) requests
-  if (!url.protocol.startsWith('http')) {
-    return;
-  }
-
-  // Different strategies for different resource types
-  if (isToolFile(url)) {
-    event.respondWith(cacheFirstStrategy(request, TOOLS_CACHE));
+  if (request.mode === 'navigate') {
+    event.respondWith(navigationStrategy(request));
+  } else if (isToolFile(url)) {
+    event.respondWith(staleWhileRevalidate(event, TOOLS_CACHE, MAX_TOOLS_CACHE_SIZE));
   } else if (isStaticFile(url)) {
-    event.respondWith(cacheFirstStrategy(request, STATIC_CACHE));
+    event.respondWith(staleWhileRevalidate(event, STATIC_CACHE, Infinity));
   } else {
     event.respondWith(networkFirstStrategy(request, DYNAMIC_CACHE));
   }
 });
 
+const offlineResponse = () =>
+  new Response('Offline - resource not available', {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+
 /**
- * Cache-first strategy (good for static assets)
+ * Navigations: network first, fall back to the cached shell. Query strings
+ * (?tool=..., ?action=...) are ignored for the fallback so deep links open
+ * offline too.
  */
-async function cacheFirstStrategy(request, cacheName) {
+async function navigationStrategy(request) {
   try {
-    // Try cache first
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse) {
-      return cachedResponse;
+    const response = await fetch(request);
+    if (response.ok) {
+      const cache = await caches.open(STATIC_CACHE);
+      cache.put(scopeUrl('index.html'), response.clone()).catch(() => {});
     }
-
-    // Fallback to network
-    const networkResponse = await fetch(request);
-
-    // Cache successful responses
-    if (networkResponse.ok) {
-      const cache = await caches.open(cacheName);
-      cache.put(request, networkResponse.clone());
-
-      // Limit cache size
-      limitCacheSize(cacheName, getMaxCacheSize(cacheName));
-    }
-
-    return networkResponse;
+    return response;
   } catch (error) {
-    // Return offline page or error
-    console.error('Cache-first strategy failed:', error);
-    return new Response('Offline - resource not available', {
-      status: 503,
-      statusText: 'Service Unavailable'
-    });
+    const cached =
+      (await caches.match(request, { ignoreSearch: true })) ||
+      (await caches.match(scopeUrl('index.html').href)) ||
+      (await caches.match(scopeUrl('./').href));
+    return cached || offlineResponse();
   }
 }
 
 /**
- * Network-first strategy (good for dynamic content)
+ * Stale-while-revalidate: serve the cached copy immediately and refresh it in
+ * the background, so deployed fixes reach users on their next load without a
+ * manual cache-version bump.
+ */
+async function staleWhileRevalidate(event, cacheName, maxSize) {
+  const { request } = event;
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+
+  const refresh = fetch(request)
+    .then((response) => {
+      if (response && response.ok) {
+        cache.put(request, response.clone()).catch(() => {});
+        if (Number.isFinite(maxSize)) limitCacheSize(cacheName, maxSize);
+      }
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    // Keep the worker alive until the background refresh settles.
+    event.waitUntil(refresh);
+    return cached;
+  }
+
+  const response = await refresh;
+  return response || offlineResponse();
+}
+
+/**
+ * Network-first strategy (dynamic content)
  */
 async function networkFirstStrategy(request, cacheName) {
   try {
-    // Try network first
-    const networkResponse = await fetch(request);
-
-    // Cache successful responses
-    if (networkResponse.ok) {
+    const response = await fetch(request);
+    if (response.ok) {
       const cache = await caches.open(cacheName);
-      cache.put(request, networkResponse.clone());
-
-      // Limit cache size
+      cache.put(request, response.clone()).catch(() => {});
       limitCacheSize(cacheName, MAX_DYNAMIC_CACHE_SIZE);
     }
-
-    return networkResponse;
+    return response;
   } catch (error) {
-    // Fallback to cache
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse) {
-      return cachedResponse;
-    }
-
-    // Return error
-    return new Response('Offline - resource not available', {
-      status: 503,
-      statusText: 'Service Unavailable'
-    });
+    const cached = await caches.match(request);
+    return cached || offlineResponse();
   }
 }
 
-/**
- * Check if URL is a tool file
- */
 function isToolFile(url) {
-  return url.pathname.startsWith('/tools/') && url.pathname.endsWith('.html');
+  return url.pathname.startsWith(`${scopePath()}tools/`) && url.pathname.endsWith('.html');
 }
 
-/**
- * Check if URL is a static file
- */
 function isStaticFile(url) {
-  return url.pathname.startsWith('/core/') ||
-         url.pathname.endsWith('.js') ||
-         url.pathname.endsWith('.css') ||
-         url.pathname === '/' ||
-         url.pathname === '/index.html';
+  const path = url.pathname;
+  return path.startsWith(`${scopePath()}core/`) ||
+         path.startsWith(`${scopePath()}tools/`) ||
+         path.endsWith('.js') ||
+         path.endsWith('.css') ||
+         path.endsWith('.json') ||
+         path.endsWith('.png') ||
+         path.endsWith('.ico');
 }
 
 /**
- * Get max cache size for cache name
- */
-function getMaxCacheSize(cacheName) {
-  if (cacheName.includes('tools')) {
-    return MAX_TOOLS_CACHE_SIZE;
-  } else if (cacheName.includes('dynamic')) {
-    return MAX_DYNAMIC_CACHE_SIZE;
-  }
-  return Infinity; // Static cache is unlimited
-}
-
-/**
- * Limit cache size by removing oldest entries
+ * Limit cache size by removing oldest entries (FIFO)
  */
 async function limitCacheSize(cacheName, maxSize) {
-  const cache = await caches.open(cacheName);
-  const keys = await cache.keys();
-
-  if (keys.length > maxSize) {
-    // Remove oldest entries (first in, first out)
-    const toDelete = keys.length - maxSize;
-    for (let i = 0; i < toDelete; i++) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    for (let i = 0; i < keys.length - maxSize; i++) {
       await cache.delete(keys[i]);
     }
+  } catch (error) {
+    // Cache trimming is best-effort.
   }
 }
 
 /**
- * Message handler for communication with main app
+ * Message handler for communication with the main app
  */
 self.addEventListener('message', (event) => {
-  const { type, data } = event.data;
+  const { type, data } = event.data || {};
+  const reply = (payload) => {
+    if (event.ports && event.ports[0]) event.ports[0].postMessage(payload);
+  };
 
   switch (type) {
     case 'SKIP_WAITING':
@@ -243,21 +274,18 @@ self.addEventListener('message', (event) => {
       break;
 
     case 'CLEAR_CACHE':
-      clearAllCaches().then(() => {
-        event.ports[0].postMessage({ success: true });
-      });
+      event.waitUntil(clearAllCaches().then(() => reply({ success: true })));
       break;
 
     case 'GET_CACHE_SIZE':
-      getCacheSize().then((size) => {
-        event.ports[0].postMessage({ size });
-      });
+      event.waitUntil(getCacheSize().then((size) => reply({ size })));
       break;
 
     case 'PREFETCH_TOOLS':
-      prefetchTools(data.tools).then(() => {
-        event.ports[0].postMessage({ success: true });
-      });
+      event.waitUntil(
+        prefetchTools(Array.isArray(data && data.tools) ? data.tools : [])
+          .then(() => reply({ success: true }))
+      );
       break;
 
     default:
@@ -265,101 +293,77 @@ self.addEventListener('message', (event) => {
   }
 });
 
-/**
- * Clear all caches
- */
 async function clearAllCaches() {
   const cacheNames = await caches.keys();
-  await Promise.all(
-    cacheNames.map((cacheName) => caches.delete(cacheName))
-  );
-  console.log('All caches cleared');
+  await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
 }
 
-/**
- * Get total cache size
- */
 async function getCacheSize() {
-  if ('estimate' in navigator.storage) {
-    const estimate = await navigator.storage.estimate();
+  if (self.navigator && self.navigator.storage && 'estimate' in self.navigator.storage) {
+    const estimate = await self.navigator.storage.estimate();
     return {
       usage: estimate.usage,
       quota: estimate.quota,
-      percentage: (estimate.usage / estimate.quota) * 100
+      percentage: estimate.quota ? (estimate.usage / estimate.quota) * 100 : 0
     };
   }
   return null;
 }
 
-/**
- * Prefetch tool files
- */
 async function prefetchTools(tools) {
   const cache = await caches.open(TOOLS_CACHE);
-  const urls = tools.map((tool) => `/tools/${tool}`);
-
   await Promise.all(
-    urls.map(async (url) => {
-      try {
-        const response = await fetch(url);
-        if (response.ok) {
-          await cache.put(url, response);
+    tools
+      .filter((tool) => typeof tool === 'string' && !tool.includes('..') && !tool.startsWith('/'))
+      .map(async (tool) => {
+        const url = scopeUrl(`tools/${tool}`).href;
+        try {
+          const response = await fetch(url);
+          if (response.ok) await cache.put(url, response);
+        } catch (error) {
+          console.warn(`Failed to prefetch ${url}:`, error);
         }
-      } catch (error) {
-        console.warn(`Failed to prefetch ${url}:`, error);
-      }
-    })
+      })
   );
-
-  console.log(`Prefetched ${urls.length} tools`);
 }
 
 /**
- * Background sync for analytics data
- */
-self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-analytics') {
-    event.waitUntil(syncAnalytics());
-  }
-});
-
-/**
- * Sync analytics data when online
- */
-async function syncAnalytics() {
-  // Placeholder for analytics sync
-  // Would send buffered analytics data to server when online
-  console.log('Syncing analytics data...');
-}
-
-/**
- * Push notification handler (for future features)
+ * Push notification handler
  */
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
-
-  const options = {
-    body: data.body || 'DevChef notification',
-    icon: '/icon-192.png',
-    badge: '/badge-72.png',
-    vibrate: [200, 100, 200],
-    data: data
-  };
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (error) {
+    data = { body: event.data ? event.data.text() : '' };
+  }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'DevChef', options)
+    self.registration.showNotification(data.title || 'DevChef', {
+      body: data.body || 'DevChef notification',
+      icon: scopeUrl('icon-192.png').href,
+      data
+    })
   );
 });
 
 /**
- * Notification click handler
+ * Notification click handler - focus an open window or open the app.
  */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-
-  event.waitUntil(
-    clients.openWindow(event.notification.data.url || '/')
+  const target = new URL(
+    (event.notification.data && event.notification.data.url) || './',
+    self.registration.scope
   );
-});
+  // Only ever navigate within this app's origin.
+  const href = target.origin === self.location.origin ? target.href : self.registration.scope;
 
-console.log('Service Worker script loaded');
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) return client.focus();
+    }
+    return self.clients.openWindow(href);
+  })());
+});

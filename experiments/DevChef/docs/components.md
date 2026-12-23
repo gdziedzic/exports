@@ -370,6 +370,57 @@ fileInput.addEventListener("file-loaded", (e) => {
 
 ---
 
+### ToolCheckbox
+
+`<tool-checkbox>` wraps a real `<input type="checkbox">`. `checked`, `value`, `disabled` and `type` proxy to it, so existing `el.checked` code keeps working, and one `change` event is re-emitted from the host.
+
+| Attribute | Notes |
+|-----------|-------|
+| `label` | Visible text. Omit when an outer `<label>` provides it |
+| `checked`, `disabled`, `name`, `value` | As on a native checkbox |
+| `switch` | Render as a toggle switch |
+
+```html
+<tool-checkbox id="pretty" label="Pretty print" checked></tool-checkbox>
+<tool-checkbox id="dark" switch label="Dark output"></tool-checkbox>
+```
+
+Raw `<input type="checkbox">` in a tool template is upgraded automatically.
+
+### ToolRadioGroup
+
+```html
+<tool-radio-group id="mode" name="mode" value="encode"
+  options='[{"value":"encode","label":"Encode"},{"value":"decode","label":"Decode"}]'></tool-radio-group>
+```
+
+`el.value` reads/sets the selection; `change` has `detail.value`. Attributes: `options` (JSON), `value`, `name`, `orientation` (`horizontal`|`vertical`), `disabled`.
+
+### ToolTabs
+
+Keyboard-accessible tab strip (arrow keys, Home/End). With `panels`, it also shows/hides panels (`hidden` plus `.active`), where `{value}` is replaced by the tab value:
+
+```html
+<tool-tabs id="req-tabs" value="headers" panels="#{value}-tab"
+  options='[{"value":"headers","label":"Headers"},{"value":"body","label":"Body"}]'></tool-tabs>
+```
+
+`change` has `detail.value`; set `tabs.value = 'body'` to switch programmatically. `variant="segmented"` gives a pill-style switcher.
+
+### ToolChips
+
+Selectable chips for presets and filters. Single select by default (clicking the active chip clears it unless `required`); `multiple` makes `value` an array. `change` has `detail.value`. `renderChips(el, items, activeId, onSelect)` in `core/tool-utils.js` is a convenience for `{id,label}` lists.
+
+### ToolDialog
+
+Modal built on native `<dialog>` (top layer, focus trap, Esc, `::backdrop`). Children become the body.
+
+```html
+<tool-dialog id="code-modal" heading="Generated code">...</tool-dialog>
+```
+
+`dialog.open()`, `dialog.close(returnValue)`, `isOpen`; any element with `data-dialog-close` closes it. Fires `dialog-close`. For confirmations and messages use `notifications.confirm()` / `notifications.success()` etc. from `core/notifications.js` instead of `confirm()`/`alert()`.
+
 ### ToolStatus
 
 Status/notification display with auto-dismiss.

@@ -107,125 +107,143 @@ function scopeToolStyle(css) {
 }
 
 /**
- * Load a single tool from an HTML file
+ * Fetch a tool's HTML file and split it into manifest, template, styles and module source.
+ * Throws a descriptive Error when the file is not a valid tool.
  * @param {string} path - Path to the tool HTML file
+ * @returns {Promise<{manifest: object, templateHtml: string, style: string, scriptContent: string}>}
+ */
+async function readToolFiles(path) {
+  const html = await fetch(path).then(r => {
+    if (!r.ok) throw new Error(`Failed to load ${path}: ${r.status}`);
+    return r.text();
+  });
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  const manifestScript = doc.querySelector('script[type="devchef-manifest"]');
+  if (!manifestScript) throw new Error(`No manifest found in ${path}`);
+  const manifest = JSON.parse(manifestScript.textContent);
+
+  const template = doc.querySelector("template#tool-ui");
+  if (!template) throw new Error(`No template found in ${path}`);
+  const templateHtml = template.innerHTML;
+
+  // Prefer the tool's own style block; #standalone-styles is chrome for opening the file
+  // directly and is only used when the tool ships nothing else.
+  let style = "";
+  const styleTag = doc.querySelector("style:not(#standalone-styles)") || doc.querySelector("style");
+  if (styleTag) style += scopeToolStyle(styleTag.innerHTML);
+
+  const basePath = path.substring(0, path.lastIndexOf('/') + 1);
+  const cssLinks = [...doc.querySelectorAll('link[rel="stylesheet"]')]
+    .map(link => link.getAttribute('href'))
+    .filter(Boolean);
+  const cssParts = await Promise.all(cssLinks.map(async (href) => {
+    try {
+      const cssPath = basePath + href;
+      return await fetch(cssPath).then(r => {
+        if (!r.ok) throw new Error(`Failed to load CSS ${cssPath}: ${r.status}`);
+        return r.text();
+      });
+    } catch (cssError) {
+      console.warn(`Failed to load external CSS from ${href}:`, cssError);
+      return '';
+    }
+  }));
+  for (const css of cssParts) if (css) style += '\n' + css;
+
+  const scriptTag = doc.querySelector('script[type="module"]');
+  if (!scriptTag) throw new Error(`No module script found in ${path}`);
+
+  let scriptContent;
+  const scriptSrc = scriptTag.getAttribute('src');
+  if (scriptSrc) {
+    const jsPath = basePath + scriptSrc;
+    try {
+      scriptContent = await fetch(jsPath).then(r => {
+        if (!r.ok) throw new Error(`Failed to load JS ${jsPath}: ${r.status}`);
+        return r.text();
+      });
+    } catch (jsError) {
+      throw new Error(`Failed to load external JS from ${scriptSrc}: ${jsError.message}`);
+    }
+  } else {
+    scriptContent = scriptTag.textContent;
+  }
+
+  return { manifest, templateHtml, style, scriptContent };
+}
+
+/**
+ * Register a tool without loading it.
+ *
+ * Startup only needs metadata, which `tools/index.json` carries (kept in sync with the tool
+ * files by `npm run sync:index`). The HTML, styles and module are fetched on first use, or
+ * ahead of time while the browser is idle, so startup no longer waits for 30+ requests.
+ * Entries without a description fall back to reading the tool file eagerly.
+ *
+ * @param {string} path - Path to the tool HTML file
+ * @param {object} indexMetadata - Normalized index.json entry
  * @returns {Promise<void>}
  */
 async function loadTool(path, indexMetadata = {}) {
   try {
-    const html = await fetch(path).then(r => {
-      if (!r.ok) throw new Error(`Failed to load ${path}: ${r.status}`);
-      return r.text();
-    });
+    let manifest;
+    let eager = null;
 
-    const doc = new DOMParser().parseFromString(html, "text/html");
-
-    // Extract manifest
-    const manifestScript = doc.querySelector('script[type="devchef-manifest"]');
-    if (!manifestScript) {
-      const error = `No manifest found in ${path}`;
-      console.error(error);
-      loadingErrors.push({ path, error });
-      return;
-    }
-    const manifest = mergeToolMetadata(JSON.parse(manifestScript.textContent), {
-      ...indexMetadata,
-      path
-    });
-
-    // Extract template
-    const template = doc.querySelector("template#tool-ui");
-    if (!template) {
-      const error = `No template found in ${path}`;
-      console.error(error);
-      loadingErrors.push({ path, error, toolName: manifest.name });
-      return;
-    }
-    const templateHtml = template.innerHTML;
-
-    // Extract styles (inline and external). Prefer the tool's own style block;
-    // #standalone-styles is chrome for opening the file directly and is only
-    // used when the tool ships nothing else.
-    let style = "";
-
-    // Get inline styles
-    const styleTag = doc.querySelector("style:not(#standalone-styles)")
-      || doc.querySelector("style");
-    if (styleTag) {
-      style += scopeToolStyle(styleTag.innerHTML);
-    }
-
-    // Get external stylesheets
-    const linkTags = doc.querySelectorAll('link[rel="stylesheet"]');
-    const basePath = path.substring(0, path.lastIndexOf('/') + 1);
-
-    for (const link of linkTags) {
-      const href = link.getAttribute('href');
-      if (href) {
-        try {
-          const cssPath = basePath + href;
-          const cssContent = await fetch(cssPath).then(r => {
-            if (!r.ok) throw new Error(`Failed to load CSS ${cssPath}: ${r.status}`);
-            return r.text();
-          });
-          style += '\n' + cssContent;
-        } catch (cssError) {
-          console.warn(`Failed to load external CSS from ${href}:`, cssError);
-        }
-      }
-    }
-
-    // Extract and load module (inline or external)
-    const scriptTag = doc.querySelector('script[type="module"]');
-    if (!scriptTag) {
-      const error = `No module script found in ${path}`;
-      console.error(error);
-      loadingErrors.push({ path, error, toolName: manifest.name });
-      return;
-    }
-
-    let scriptContent;
-
-    // Check if script has src attribute (external file)
-    const scriptSrc = scriptTag.getAttribute('src');
-    if (scriptSrc) {
-      try {
-        const jsPath = basePath + scriptSrc;
-        scriptContent = await fetch(jsPath).then(r => {
-          if (!r.ok) throw new Error(`Failed to load JS ${jsPath}: ${r.status}`);
-          return r.text();
-        });
-      } catch (jsError) {
-        const error = `Failed to load external JS from ${scriptSrc}: ${jsError.message}`;
-        console.error(error);
-        loadingErrors.push({ path, error, toolName: manifest.name });
-        return;
-      }
+    if (indexMetadata.id && indexMetadata.description) {
+      manifest = mergeToolMetadata({}, { ...indexMetadata, path });
     } else {
-      // Use inline script content
-      scriptContent = scriptTag.textContent;
+      eager = await readToolFiles(path);
+      manifest = mergeToolMetadata(eager.manifest, { ...indexMetadata, path });
     }
 
-    // Rewrite relative imports so dependencies resolve from blob URLs
-    const rewrittenScript = rewriteModuleImports(scriptContent, path);
+    let assetsPromise = eager ? Promise.resolve(eager) : null;
+    let modulePromise = null;
 
-    // Create a blob URL for the module
-    const blob = new Blob([rewrittenScript], { type: "text/javascript" });
-    const moduleUrl = URL.createObjectURL(blob);
-    const module = await import(moduleUrl);
-
-    // Clean up blob URL
-    URL.revokeObjectURL(moduleUrl);
-
-    // Register the tool
-    ToolRegistry.register({
+    const entry = {
       manifest,
-      templateHtml,
-      style,
-      module
-    });
-
-    console.log(`✓ Loaded tool: ${manifest.name} (${manifest.id})`);
+      templateHtml: eager ? eager.templateHtml : null,
+      style: eager ? eager.style : '',
+      module: null,
+      loadAssets() {
+        if (!assetsPromise) {
+          assetsPromise = readToolFiles(path).catch((error) => {
+            assetsPromise = null;
+            loadingErrors.push({ path, error: error.message || String(error), toolName: manifest.name });
+            throw error;
+          });
+        }
+        return assetsPromise.then((files) => {
+          entry.templateHtml = files.templateHtml;
+          entry.style = files.style;
+          return entry;
+        });
+      },
+      // The module is evaluated on first use, not at startup. loadModule() is memoized.
+      loadModule() {
+        if (!modulePromise) {
+          modulePromise = (async () => {
+            await entry.loadAssets();
+            const files = await assetsPromise;
+            const source = rewriteModuleImports(files.scriptContent, path);
+            const moduleUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+            try {
+              entry.module = await import(moduleUrl);
+            } finally {
+              URL.revokeObjectURL(moduleUrl);
+            }
+            return entry.module;
+          })().catch((error) => {
+            modulePromise = null;
+            loadingErrors.push({ path, error: error.message || String(error), stack: error.stack, toolName: manifest.name });
+            throw error;
+          });
+        }
+        return modulePromise;
+      }
+    };
+    ToolRegistry.register(entry);
   } catch (error) {
     console.error(`Failed to load tool from ${path}:`, error);
     loadingErrors.push({
@@ -289,7 +307,7 @@ export async function initializeTools() {
   await loadToolsFromDirectory('./tools');
 
   const loadedCount = ToolRegistry.all().length;
-  console.log(`✓ Loaded ${loadedCount} tool(s)`);
+  console.log(`✓ Registered ${loadedCount} tool(s)`);
 
   return loadedCount;
 }
@@ -301,4 +319,33 @@ export async function initializeTools() {
  */
 export async function reloadTool(path) {
   await loadTool(path);
+}
+
+
+/**
+ * Evaluate a tool's module ahead of time so opening it is instant.
+ * @param {string} id - Tool ID
+ * @returns {Promise<object|null>}
+ */
+export function prefetchTool(id) {
+  const tool = ToolRegistry.get(id);
+  if (!tool) return Promise.resolve(null);
+  if (tool.module) return Promise.resolve(tool.module);
+  return tool.loadModule().catch(() => null);
+}
+
+/**
+ * Warm every remaining tool module while the browser is idle, one at a time,
+ * so a busy main thread is never held for more than a single module.
+ * @param {string[]} [priority] - Tool IDs to warm first (recent tools)
+ */
+export function warmToolModules(priority = []) {
+  const queue = [...new Set([...priority, ...ToolRegistry.tools.map((t) => t.manifest.id)])];
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
+  const next = () => {
+    const id = queue.shift();
+    if (!id) return;
+    prefetchTool(id).finally(() => idle(next, { timeout: 2000 }));
+  };
+  idle(next, { timeout: 3000 });
 }

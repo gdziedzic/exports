@@ -93,15 +93,16 @@ export function truncateText(text, maxLength = 100) {
   return str.substring(0, maxLength).trim() + '...';
 }
 
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
 /**
- * Escape HTML for safe display
- * @param {string} text - Text to escape
+ * Escape text for safe use in HTML text AND quoted attribute values.
+ * String based (no DOM), so it also works in workers and unit tests.
+ * @param {*} text - Value to escape (null/undefined become '')
  * @returns {string} Escaped HTML
  */
 export function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
+  return String(text ?? '').replace(/[&<>"']/g, ch => ESCAPES[ch]);
 }
 
 /**
@@ -116,13 +117,11 @@ export function unescapeHtml(html) {
 }
 
 /**
- * Download text as file
- * @param {string} content - File content
+ * Download a Blob as a file.
+ * @param {Blob} blob - Data to save
  * @param {string} filename - File name
- * @param {string} mimeType - MIME type (default: text/plain)
  */
-export function downloadAsFile(content, filename, mimeType = 'text/plain') {
-  const blob = new Blob([content], { type: mimeType });
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -131,6 +130,30 @@ export function downloadAsFile(content, filename, mimeType = 'text/plain') {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Download text as file
+ * @param {string} content - File content
+ * @param {string} filename - File name
+ * @param {string} mimeType - MIME type (default: text/plain)
+ */
+export function downloadAsFile(content, filename, mimeType = 'text/plain') {
+  downloadBlob(new Blob([content], { type: mimeType }), filename);
+}
+
+/**
+ * Read a File/Blob as text.
+ * @param {Blob} file
+ * @returns {Promise<string>}
+ */
+export function readFileAsText(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error || new Error('Could not read file'));
+    reader.readAsText(file);
+  });
 }
 
 /**
@@ -213,6 +236,48 @@ export function loadToolState(toolId) {
     console.error(`Failed to load state for ${toolId}:`, error);
     return null;
   }
+}
+
+/**
+ * Read a JSON value from localStorage. Never throws.
+ * @param {string} key
+ * @param {*} fallback - Returned when missing, unreadable or invalid
+ */
+export function loadJSON(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw == null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Write a JSON value to localStorage. Never throws.
+ * @returns {boolean} false when storage is full or unavailable
+ */
+export function saveJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Delegate an event from a container to matching descendants. Survives
+ * re-rendering because the listener lives on the container.
+ * The handler receives (event, matchedElement).
+ * @returns {Function} remove the listener
+ */
+export function delegate(root, type, selector, handler, options) {
+  const listener = (event) => {
+    const match = event.target instanceof Element ? event.target.closest(selector) : null;
+    if (match && root.contains(match)) handler(event, match);
+  };
+  root.addEventListener(type, listener, options);
+  return () => root.removeEventListener(type, listener, options);
 }
 
 /**
@@ -434,4 +499,23 @@ export function showToast(message, options = {}) {
   // Fallback: simple console log
   const prefix = type === 'error' ? '❌' : type === 'success' ? '✓' : 'ℹ';
   console.log(`${prefix} ${message}`);
+}
+
+
+/**
+ * Render a single-select chip row into a <tool-chips> element.
+ * Clicking the active chip clears the selection (onSelect receives null).
+ * @param {HTMLElement} chips - a <tool-chips> element
+ * @param {{id: string, label: string}[]} items
+ * @param {string|null} activeId
+ * @param {(id: string|null) => void} onSelect
+ */
+export function renderChips(chips, items, activeId, onSelect) {
+  chips._onSelect = onSelect;
+  if (!chips._chipsBound) {
+    chips._chipsBound = true;
+    chips.addEventListener('change', e => chips._onSelect?.(e.detail.value || null));
+  }
+  chips.setAttribute('options', JSON.stringify(items.map(item => ({ value: item.id, label: item.label }))));
+  chips.setAttribute('value', activeId ?? '');
 }

@@ -8,7 +8,6 @@ This directory contains all the self-contained developer tools available in DevC
 tools/
 ├── index.json                    # Tool registry (required)
 ├── base64-tool.html             # Example: Base64 encoder/decoder
-├── sql-emmet-ultimate.html      # Example: SQL generator
 ├── extractor-v5.html            # Example: Pattern extractor
 └── ... (38 total tools)
 ```
@@ -36,7 +35,6 @@ Tools are organized into categories:
 ### 📊 Data Formats
 - `json-formatter.html` - Format and validate JSON
 - `csv-json-converter.html` - Convert CSV ↔ JSON
-- `html-converter.html` - HTML encoding/decoding
 - `xml-formatter.html` - XML formatting
 
 ### 🛠️ Developer Tools
@@ -51,7 +49,6 @@ Tools are organized into categories:
 
 ### 💾 Database & SQL
 - `sql-formatter.html` - Format SQL queries
-- `sql-emmet-ultimate.html` - **⚡ ULTIMATE SQL generator**
 - `sql-emmet-v5.html` - Schema-aware SQL generator
 - `sql-data-generator.html` - Generate test data
 - `connection-string-builder.html` - Build connection strings
@@ -62,7 +59,6 @@ Tools are organized into categories:
 
 ### 🔬 Advanced Tools
 - `extractor-v5.html` - **⚡ Pattern extraction with tests**
-- `code-transformer.html` - Transform code between formats
 - `data-pipeline-studio.html` - Build data pipelines
 - `template-transform.html` - Template transformations
 - `line-operations.html` - Multi-line text operations
@@ -339,24 +335,6 @@ createToolShell(container, context, {
 
 ## 🔥 Featured Tools
 
-### ⚡ SQL Emmet ULTIMATE
-**File**: `sql-emmet-ultimate.html`
-
-The ultimate SQL generator with:
-- Full schema context (no table selection)
-- Natural language mode
-- Visual query builder
-- Smart shortcuts
-- Real-time SQL generation
-- Performance analysis
-- Template library
-
-**Example commands**:
-```
-users.id,email,name[active=1]^created desc#10
-users>orders>products
-users|country,count(*)^count desc
-```
 
 ### ⚡ Extractor V5
 **File**: `extractor-v5.html`
@@ -415,7 +393,6 @@ http://localhost:8000/tools/my-tool.html
 - `diff-checker.html` - Side-by-side comparison
 
 ### Advanced Tools
-- `sql-emmet-ultimate.html` - Multiple modes, complex logic
 - `extractor-v5.html` - Test suite, analytics
 - `data-pipeline-studio.html` - Visual editor
 
@@ -498,7 +475,6 @@ Generated from `tools/index.json`. Run `npm run generate:tools-readme` after cha
 | Connection String | Database | database, connection-string, config, credentials | dsn builder, connection string, database url | beta | manual-smoke | 2026-04-23 | Build SQL Server connection string<br>Assemble Postgres URL |
 | JSON Schema Loader | Database | json, schema, database, loader | schema loader, json schema, schema import | beta | manual-smoke | 2026-04-23 | Load JSON schema<br>Map schema fields |
 | SQL Data Gen | Database | sql, data, generator, fixtures | seed data, insert generator, mock sql data | beta | manual-smoke | 2026-04-23 | Generate INSERT statements<br>Create test rows |
-| SQL Emmet ULTIMATE | Database | sql, emmet, database, generation | sql emmet, query shorthand, sql generator | beta | manual-smoke | 2026-04-23 | Expand SQL shorthand<br>Generate query skeleton |
 | SQL Formatter | Database | sql, database, format, query | format sql, sql beautifier, query formatter | stable | manual-smoke | 2026-04-23 | Format SELECT query<br>Normalize SQL indentation |
 | SQL Join Helper | Database | sql, join, database, query | join builder, sql joins, join helper | beta | manual-smoke | 2026-04-23 | Build INNER JOIN<br>Explain join type |
 | T-SQL Snippets | Database | tsql, sql-server, snippets, database | sql snippets, t-sql reference, sql server snippets | stable | manual-smoke | 2026-04-23 | Find T-SQL maintenance snippet<br>Copy query pattern |
@@ -506,13 +482,10 @@ Generated from `tools/index.json`. Run `npm run generate:tools-readme` after cha
 | Color Picker & Themes | Design | color, design, palette, theme | hex picker, rgb converter, theme colors | beta | manual-smoke | 2026-04-23 | Pick a color<br>Convert HEX to RGB |
 | Quick Calc | Dev | calculator, math, quick, numbers | calc, calculator, quick math | beta | manual-smoke | 2026-04-23 | Evaluate expression<br>Calculate percentages |
 | Config Manager | DevChef | devchef, settings, configuration, storage | settings manager, tool config | beta | manual-smoke | 2026-04-23 | Review enabled tools<br>Manage DevChef configuration |
-| HTML Converter | DevChef | html, entities, escape, unescape | html entities, escape html, unescape html | stable | manual-smoke | 2026-04-23 | Encode HTML entities<br>Decode pasted markup |
-| AI Prompt Builder | Developer Tools | ai, prompt, llm, template, chatgpt | prompt builder, llm prompt, chatgpt prompt | stable | e2e | 2026-04-23 | Build structured prompt<br>Save reusable prompt template |
 | FIX Parser | Developer Tools | fix, parser, finance, protocol, trading | fix decoder, fix message, financial protocol | beta | manual-smoke | 2026-04-23 | Decode FIX message<br>Inspect trading session fields |
 | HTTP Mock API | Developer Tools | http, api, mock, rest, testing | mock server, fake api, rest mock | beta | manual-smoke | 2026-04-23 | Mock JSON endpoint<br>Test API response shape |
 | Prompt Forge | Developer Tools | ai, prompt, llm, advanced, examples | prompt engineering, prompt forge, few shot prompt | stable | e2e | 2026-04-23 | Compose prompt from slots<br>Manage prompt templates |
 | Bimble Transforms | Development | transform, text, csv, template | bimble, row transform, bulk transform | beta | manual-smoke | 2026-04-23 | Transform rows with pattern<br>Generate SQL from CSV |
-| Code Transformer | Development | code, transform, developer, refactor | code converter, case converter, code cleanup | beta | manual-smoke | 2026-04-23 | Transform code casing<br>Convert code snippets |
 | cURL Builder | Development | http, curl, api, request | curl command, api request, http request builder | beta | manual-smoke | 2026-04-23 | Build POST request<br>Add headers to curl |
 | Template Transform | Development | template, transform, markdown, generator | readme generator, template engine, text template | beta | manual-smoke | 2026-04-23 | Generate README<br>Render template with data |
 | Base64 Encoder/Decoder | Encoding | encoding, base64, decode, encode | b64, base64 decode, base64 encode | stable | manual-smoke | 2026-04-23 | Decode base64 payload<br>Encode text for transport |

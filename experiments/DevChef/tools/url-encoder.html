@@ -28,24 +28,7 @@
 
     <div class="tool-section">
       <label class="section-label">Mode</label>
-      <div style="display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer;">
-          <input type="radio" name="mode" value="encode" checked>
-          Encode
-        </label>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer;">
-          <input type="radio" name="mode" value="decode">
-          Decode
-        </label>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer;">
-          <input type="radio" name="mode" value="encodeComponent">
-          Encode Component
-        </label>
-        <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer;">
-          <input type="radio" name="mode" value="decodeComponent">
-          Decode Component
-        </label>
-      </div>
+      <tool-radio-group id="mode" name="mode" value="encode" options='[{"value": "encode", "label": "Encode"}, {"value": "decode", "label": "Decode"}, {"value": "encodeComponent", "label": "Encode Component"}, {"value": "decodeComponent", "label": "Decode Component"}]'></tool-radio-group>
     </div>
 
     <div class="tool-section tool-shell-examples">
@@ -206,9 +189,6 @@
     color: var(--error);
   }
 
-  input[type="radio"] {
-    cursor: pointer;
-  }
 </style>
 
 <!-- Tool Module Logic -->
@@ -225,7 +205,7 @@ export const DevChefTool = {
     this.container = container;
     this.context = context;
 
-    const modeRadios = container.querySelectorAll('input[name="mode"]');
+    const modeGroup = container.querySelector('#mode');
     this.shell = createToolShell(container, context, {
       examples: [
         {
@@ -233,25 +213,23 @@ export const DevChefTool = {
           label: "Encode Query",
           input: "https://example.com/search?q=dev chef&sort=latest",
           output: "https://example.com/search?q=dev%20chef&sort=latest",
-          controls: { 'input[name="mode"][value="encode"]': true }
+          controls: { '#mode': 'encode' }
         },
         {
           id: "decode-component",
           label: "Decode Component",
           input: "name%3DDevChef%26mode%3Dfast",
           output: "name=DevChef&mode=fast",
-          controls: { 'input[name="mode"][value="decodeComponent"]': true }
+          controls: { '#mode': 'decodeComponent' }
         }
       ]
     });
 
-    modeRadios.forEach(radio => {
-      radio.addEventListener("change", () => {
+    modeGroup.addEventListener("change", () => {
         if (this.shell.getInput()) {
           const result = this.onInput(this.shell.getInput(), context);
           if (result?.output !== undefined) context.setOutput(result.output);
         }
-      });
     });
   },
 
@@ -265,7 +243,7 @@ export const DevChefTool = {
       return { output: "" };
     }
 
-    const mode = this.container.querySelector('input[name="mode"]:checked')?.value || "encode";
+    const mode = this.container.querySelector('#mode')?.value || "encode";
 
     try {
       let output;

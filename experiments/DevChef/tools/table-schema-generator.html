@@ -14,7 +14,13 @@
   "name": "Table Schema",
   "category": "Database",
   "description": "Generate SQL Server table schemas with columns, constraints, and indexes",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#json-schema-input",
+    "run": "#generate-btn",
+    "live": true,
+    "liveDelay": 700
+  }
 }
 </script>
 
@@ -327,6 +333,7 @@
 <!-- Tool Module Logic -->
 <script type="module">
 import { copyToClipboard } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -372,7 +379,7 @@ export const DevChefTool = {
     const json = jsonSchemaInput?.value || '';
 
     if (!json.trim()) {
-      alert('Please paste a JSON schema');
+      notifications.warning('Please paste a JSON schema');
       return;
     }
 
@@ -380,12 +387,12 @@ export const DevChefTool = {
       this.schemaData = JSON.parse(json);
 
       if (!this.schemaData.tables || !Array.isArray(this.schemaData.tables)) {
-        alert('Invalid schema format. Expected: {"tables": [...]}');
+        notifications.error('Invalid schema format. Expected: {"tables": [...]}');
         return;
       }
 
       if (this.schemaData.tables.length === 0) {
-        alert('No tables found in schema');
+        notifications.warning('No tables found in schema');
         return;
       }
 
@@ -406,10 +413,10 @@ export const DevChefTool = {
         this.loadTableFromSchema(this.schemaData.tables[0]);
       }
 
-      alert(`Successfully loaded schema with ${this.schemaData.tables.length} table(s)!`);
+      notifications.success(`Successfully loaded schema with ${this.schemaData.tables.length} table(s)!`);
 
     } catch (error) {
-      alert(`Error parsing JSON: ${error.message}`);
+      notifications.error(`Error parsing JSON: ${error.message}`);
       console.error(error);
     }
   },

@@ -12,6 +12,9 @@
  * - Multi-language code generation
  */
 
+import { shortcuts } from './shortcuts.js';
+import { escapeHtml } from './tool-utils.js';
+
 class AIAssistant {
   constructor() {
     this.conversationHistory = [];
@@ -38,12 +41,13 @@ class AIAssistant {
    * Register global shortcut
    */
   registerShortcut() {
-    document.addEventListener('keydown', (e) => {
-      // Ctrl+Shift+A (or Cmd+Shift+A) to open AI Assistant
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'A') {
-        e.preventDefault();
-        this.toggle();
-      }
+    shortcuts.register({
+      id: 'ai-assistant.toggle',
+      combo: 'Ctrl+Shift+A',
+      description: 'AI Assistant',
+      group: 'Panels',
+      allowInInput: true,
+      handler: () => this.toggle()
     });
   }
 
@@ -225,7 +229,7 @@ class AIAssistant {
     contentDiv.className = 'ai-content';
 
     if (type === 'code') {
-      contentDiv.innerHTML = `<pre><code>${this.escapeHTML(content)}</code></pre>`;
+      contentDiv.innerHTML = `<pre><code>${escapeHtml(content)}</code></pre>`;
 
       // Add copy button
       const copyBtn = document.createElement('button');
@@ -584,7 +588,7 @@ Pipelines automatically chain tool outputs to inputs!`, 'assistant');
     } else if (lower.includes('tool') && (lower.includes('create') || lower.includes('custom'))) {
       this.addMessage(`You can create custom tools using the **Custom Tool Builder**!
 
-Press Ctrl+Shift+T to open the visual tool builder where you can:
+Press Ctrl+Shift+D to open the visual tool builder where you can:
 • Design your tool's UI
 • Add inputs and outputs
 • Define transformations
@@ -745,11 +749,6 @@ What would you like to do?`, 'assistant');
   /**
    * Escape HTML
    */
-  escapeHTML(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-  }
 
   /**
    * Load knowledge base

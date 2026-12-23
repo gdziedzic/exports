@@ -32,10 +32,9 @@ class ClipboardDetector {
       timestamp: ['timestamp-converter'],
       sql: ['sql-formatter', 'sql-join-helper'],
       hex: ['color-picker'],
-      xml: ['html-converter'],
+      xml: ['json-formatter'],
       csv: ['csv-json-converter'],
       hash: ['hash-generator'],
-      markdown: ['html-converter'],
       regex: ['regex-tester']
     };
 

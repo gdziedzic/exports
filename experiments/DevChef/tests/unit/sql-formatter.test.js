@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -68,8 +68,15 @@ beforeEach(async () => {
   setWritableGlobal('navigator', testWindow.navigator);
   setWritableGlobal('localStorage', testWindow.localStorage);
   setWritableGlobal('Event', testWindow.Event);
+  for (const name of ['CustomEvent', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTemplateElement', 'MutationObserver', 'customElements']) {
+    setWritableGlobal(name, testWindow[name]);
+  }
+  setWritableGlobal('CSS', { supports: () => false });
   window.DevChef = {};
   document.body.innerHTML = '';
+  // The tool renders <tool-checkbox>; register the shared components like the app does.
+  vi.resetModules();
+  await import('../../core/components.js');
   tool = await loadSqlFormatter();
 });
 

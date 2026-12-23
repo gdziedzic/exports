@@ -127,6 +127,32 @@
     </p>
   </div>
 
+  <!-- Choice, navigation and overlay components -->
+  <div class="tool-section">
+    <h3 class="section-label">Choice &amp; navigation components</h3>
+    <div style="display: grid; gap: 16px; margin-bottom: 16px;">
+      <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+        <tool-checkbox id="demo-check" label="Checkbox" checked></tool-checkbox>
+        <tool-checkbox id="demo-switch" switch label="Switch"></tool-checkbox>
+      </div>
+      <tool-radio-group id="demo-radio" value="a" options='[{"value":"a","label":"Option A"},{"value":"b","label":"Option B"},{"value":"c","label":"Option C"}]'></tool-radio-group>
+      <tool-tabs id="demo-tabs" value="one" panels="#demo-panel-{value}" options='[{"value":"one","label":"One"},{"value":"two","label":"Two"}]'></tool-tabs>
+      <div id="demo-panel-one">Panel one</div>
+      <div id="demo-panel-two">Panel two</div>
+      <tool-chips id="demo-chips" value="b" options='[{"value":"a","label":"Chip A"},{"value":"b","label":"Chip B"},{"value":"c","label":"Chip C"}]'></tool-chips>
+      <div>
+        <tool-button id="demo-open-dialog" variant="secondary" label="Open dialog"></tool-button>
+        <tool-dialog id="demo-dialog" heading="tool-dialog">
+          <p>Native &lt;dialog&gt;: focus trap, Esc and backdrop come from the browser.</p>
+          <tool-button variant="primary" label="Close" data-dialog-close="ok"></tool-button>
+        </tool-dialog>
+      </div>
+    </div>
+    <p style="font-size: 14px; color: var(--text-secondary);">
+      <strong>API:</strong> <code>checked</code>, <code>value</code>, <code>change</code> events with <code>detail.value</code>, <code>dialog.open()</code>
+    </p>
+  </div>
+
   <!-- ToolFileInput Component -->
   <div class="tool-section">
     <h3 class="section-label">5. ToolFileInput Component</h3>
@@ -222,6 +248,7 @@
 </div>
 
 <script type="module">
+import { notifications } from '../core/notifications.js';
 import { registerComponents } from '../core/components.js';
 
 // Components are auto-registered, but we call it explicitly for clarity
@@ -232,7 +259,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Button click listeners
   const btnPrimary = document.querySelector('#btn-primary');
   btnPrimary?.addEventListener('tool-click', () => {
-    alert('Primary button clicked!');
+    notifications.warning('Primary button clicked!');
+  });
+
+  document.querySelector('#demo-open-dialog')?.addEventListener('tool-click', () => {
+    document.querySelector('#demo-dialog')?.open();
   });
 
   // Test textarea getValue()
@@ -295,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const { files, contents } = e.detail;
     console.log('Files loaded:', files);
     console.log('Contents:', contents);
-    alert(`Loaded ${files.length} file(s):\n${files.map(f => f.name).join('\n')}`);
+    notifications.warning(`Loaded ${files.length} file(s):\n${files.map(f => f.name).join('\n')}`);
   });
 
   console.log('✅ DevChef Component Demo initialized');

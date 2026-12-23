@@ -3,19 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DevChef V11.5 - True Game Changer, Zero-Friction Flow</title>
-  <meta name="description" content="DevChef V11.5 simplifies the shell with a calmer sidebar, one-accent theming, and zero-friction daily workflows">
+  <title>DevChef 12 - Fast, focused developer tools</title>
+  <meta name="description" content="DevChef 12: offline-first developer tools that open instantly, with a faster, calmer, modern interface">
 
   <!-- PWA Configuration -->
-  <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/favicon.ico">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="favicon.ico">
   <meta name="theme-color" content="#007bff">
+  <script>
+    // Apply the saved theme before first paint to avoid a light-to-dark flash.
+    try { document.documentElement.setAttribute('data-theme', localStorage.getItem('devchef-theme') || 'light'); } catch (e) {}
+  </script>
 
   <!-- Apple Touch Icons -->
-  <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="apple-touch-icon" sizes="152x152" href="/icon-152.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icon-192.png">
-  <link rel="apple-touch-icon" sizes="167x167" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
 
   <!-- Apple PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,13 +25,15 @@
 
   <!-- Microsoft Tiles -->
   <meta name="msapplication-TileColor" content="#007bff">
-  <meta name="msapplication-TileImage" content="/icon-144.png">
+  <meta name="msapplication-TileImage" content="icon-144.png">
 
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="core/deepsearch.css">
   <link rel="stylesheet" href="tools/shared-styles.css">
+  <link rel="stylesheet" href="core/v12.css">
 </head>
 <body>
+  <noscript><p style="padding:16px;font-family:sans-serif">DevChef needs JavaScript enabled to run.</p></noscript>
   <!-- PWA Install Banner -->
   <div id="pwa-install-banner" class="pwa-install-banner" style="display: none;">
     <div class="pwa-banner-content">
@@ -63,9 +66,9 @@
         <div class="header-content">
           <div>
             <button id="home-button" class="brand-home-btn" title="Go to DevChef home" aria-label="Go to DevChef home">
-              <h1>DevChef <span class="version-badge">V11.5</span></h1>
+              <h1>DevChef <span class="version-badge">12</span></h1>
             </button>
-            <div class="subtitle">True Game Changer, Zero-Friction Flow</div>
+            <div class="subtitle">Developer tools, offline</div>
           </div>
           <div class="header-actions">
             <button id="save-snapshot-btn" interestfor="tooltip" data-tooltip="Save workflow snapshot (Ctrl+Shift+S)" title="Save workflow snapshot (Ctrl+Shift+S)">
@@ -82,7 +85,7 @@
       </header>
       <div class="search-box">
         <input type="text" id="tool-search" placeholder="Search tools..." />
-        <span class="search-icon">🔍</span>
+        <span class="search-icon"></span>
       </div>
       <!-- Recent Tools Section -->
       <div id="recent-tools" class="recent-tools"></div>
@@ -96,10 +99,7 @@
       <div id="workspace">
         <!-- Tool UI will be rendered here -->
         <div class="welcome-screen">
-          <h2>✨ Loading DevChef V11.5...</h2>
-          <p class="loading-spinner">⏳</p>
-          <p style="margin-top: 20px; color: var(--text-secondary);">Home in one click • Productivity Rail • Compact Sidebar • Adaptive Clarity</p>
-          <p style="margin-top: 8px; font-weight: bold; color: var(--primary-color);">Sharper flow for fast daily work</p>
+          <h2>Loading DevChef…</h2>
         </div>
       </div>
     </div>

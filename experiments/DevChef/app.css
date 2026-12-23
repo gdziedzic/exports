@@ -8614,3 +8614,438 @@ textarea:focus-visible,
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ============================================================================
+   Sidebar: user-controlled width, hide/show, readable tool rows, hint card.
+   Last in the file on purpose: earlier layers shrank the sidebar to 92-216px
+   (clarity mode, compact, deep focus), which truncated tool names to "J...".
+   ========================================================================== */
+
+:root { --sidebar-w: 300px; }
+
+#sidebar {
+  width: var(--sidebar-w) !important;
+  min-width: 0 !important;
+  flex: 0 0 auto;
+}
+
+/* Compact stays a preset, but only a narrower one; dragging the divider replaces it. */
+body.sidebar-compact { --sidebar-w: 240px; }
+
+#sidebar-resizer {
+  flex: 0 0 6px;
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+  z-index: 30;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  transition: background-color 120ms;
+}
+#sidebar-resizer:hover,
+#sidebar-resizer:focus-visible,
+body.sidebar-resizing #sidebar-resizer {
+  background: color-mix(in oklch, var(--accent, #3b82f6) 45%, transparent);
+  outline: none;
+}
+body.sidebar-resizing { cursor: col-resize; user-select: none; }
+body.sidebar-resizing #workspace { pointer-events: none; }
+
+/* Hidden: the sidebar leaves the layout entirely; a small edge button brings it back. */
+body.sidebar-hidden #sidebar,
+body.sidebar-hidden #sidebar-resizer,
+body.focus-mode #sidebar,
+body.focus-mode #sidebar-resizer { display: none !important; }
+
+#sidebar-reveal {
+  position: fixed;
+  left: 0;
+  top: 14px;
+  z-index: 60;
+  width: 22px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+}
+#sidebar-reveal:hover { color: var(--text-primary); width: 28px; }
+#sidebar-reveal[hidden] { display: none; }
+body.focus-mode #sidebar-reveal { display: block; }
+
+/* Names first, metadata underneath; never an ellipsis in the sidebar. */
+#tool-list .tool-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+}
+#tool-list .tool-item .tool-name {
+  flex: 1 1 100%;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+#tool-list .tool-item .tool-category-badge,
+#tool-list .tool-item .tool-metadata-tags { flex: 0 1 auto; }
+#tool-list .tool-item .tool-metadata-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+body.clarity-mode.deep-focus #sidebar .tool-item,
+.recent-tool-item {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/* Clarity mode now only fades; it no longer shrinks the sidebar. */
+body.clarity-mode.deep-focus:not(.focus-mode) #sidebar { opacity: 0.72; }
+body.clarity-mode.deep-focus:not(.focus-mode) #sidebar:hover,
+body.clarity-mode.deep-focus:not(.focus-mode) #sidebar:focus-within { opacity: 1; }
+
+/* Explainer card for pinned controls */
+#sidebar-hint {
+  position: fixed;
+  z-index: 3000;
+  max-width: 280px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-tertiary, var(--bg-secondary));
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+#sidebar-hint[hidden] { display: none; }
+#sidebar-hint p { margin: 4px 0 0; color: var(--text-secondary); }
+#sidebar-hint p b { color: var(--text-primary); }
+#sidebar-hint kbd, .sidebar-hints-dialog kbd {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  font: 11px ui-monospace, monospace;
+}
+
+.sidebar-hints-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(560px, 92vw);
+  max-height: 80vh;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+.sidebar-hints-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.sidebar-hints-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border-color); }
+.sidebar-hints-dialog h2 { margin: 0; font-size: 16px; }
+.sidebar-hints-dialog header button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 16px; }
+.sidebar-hints-dialog ul { list-style: none; margin: 0; padding: 6px 18px 16px; overflow: auto; max-height: calc(80vh - 60px); }
+.sidebar-hints-dialog li { padding: 10px 0; border-bottom: 1px solid color-mix(in oklch, var(--border-color) 60%, transparent); font-size: 13px; }
+.sidebar-hints-dialog li p { margin: 3px 0 0; color: var(--text-secondary); }
+.sidebar-hints-dialog li p b { color: var(--text-primary); }
+
+@media (max-width: 700px) {
+  #sidebar-resizer { display: none; }
+}
+
+body.sidebar-resizing #sidebar { transition: none !important; }
+
+
+/* ==========================================================================
+   LAYOUT LAYER (v11.11) - authoritative shell layout, spacing and responsive rules.
+   Last in the file on purpose; earlier layers contain legacy overrides.
+   Spacing scale: 4 / 8 / 12 / 16 / 24 / 32. Page margin scales with the viewport.
+   ========================================================================== */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --page-pad: clamp(16px, 1.2rem + 1.2vw, 40px);
+  --content-max: 1240px;
+  --tap: 40px;
+}
+
+html, body { height: 100%; scrollbar-gutter: auto; }
+body {
+  padding: 0;
+  margin: 0;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#app { width: 100%; height: 100dvh; }
+#main { min-width: 0; }
+
+/* Equal left/right margins: no mirrored scrollbar gutter, one padding token. */
+#workspace {
+  padding: var(--page-pad);
+  scrollbar-gutter: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#sidebar, #tool-list { scrollbar-gutter: auto; }
+
+.tool-container {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+}
+
+/* Grid and flex children may shrink below their content width, so nothing pushes the page sideways. */
+#workspace :where(.tool-container) :where(div, section, label, form, fieldset, details, header, main, aside, nav) { min-width: 0; }
+#workspace :where(tool-textarea, tool-input, tool-select, tool-button, textarea, input, select) { max-width: 100%; }
+#workspace :where(pre, code, kbd, samp) { max-width: 100%; overflow-wrap: anywhere; }
+#workspace :where(pre) { overflow-x: auto; }
+#workspace :where(img, svg, canvas, video) { max-width: 100%; height: auto; }
+
+/* Rhythm inside tools: sections breathe the same way everywhere. */
+#workspace .tool-header { margin-bottom: var(--space-5); padding-bottom: var(--space-4); }
+#workspace .tool-title { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.9rem); line-height: 1.2; text-wrap: balance; }
+#workspace .tool-description { max-width: 70ch; text-wrap: pretty; }
+#workspace .tool-section { margin-bottom: var(--space-5); }
+#workspace .section-label { margin-bottom: var(--space-2); }
+
+/* Button rows wrap instead of overflowing. */
+#workspace :where(.tool-actions, .button-group, .controls, .toolbar, .actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Tool UI responds to the space it actually has (the workspace), not the window. */
+@container (max-width: 720px) {
+  .tool-container :where(.layout-split, .split-layout, .two-column, .two-col, .grid-2, .main-grid, .editor-grid, .io-grid) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .tool-container :where(.tool-section) { margin-bottom: var(--space-4); }
+}
+
+/* ---- Sidebar as a slide-in drawer on narrow screens -------------------- */
+#sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  background: rgb(0 0 0 / 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+body.sidebar-narrow #sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(88vw, 340px) !important;
+  max-width: 100vw;
+  z-index: 1100;
+  box-shadow: var(--shadow-lg);
+  animation: none;
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 0s;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body.sidebar-narrow.sidebar-hidden #sidebar {
+  display: flex !important;
+  transform: translateX(-104%);
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 240ms;
+}
+body.sidebar-narrow #sidebar-resizer { display: none !important; }
+body.sidebar-narrow:not(.sidebar-hidden) #sidebar-backdrop { opacity: 1; pointer-events: auto; }
+body:not(.sidebar-narrow) #sidebar-backdrop { display: none; }
+
+body.sidebar-narrow #sidebar-reveal {
+  display: grid !important;
+  place-items: center;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: var(--tap);
+  height: var(--tap);
+  font-size: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  z-index: 1000;
+}
+body.sidebar-narrow #sidebar-reveal[hidden] { display: none !important; }
+body.sidebar-narrow #workspace { padding-top: calc(var(--tap) + 24px); }
+
+/* Touch-sized controls in the shell. */
+@media (pointer: coarse) {
+  #sidebar .header-actions button { min-height: var(--tap); min-width: var(--tap); }
+  #tool-list .tool-item { min-height: 48px; }
+}
+
+/* ---- Floating UI never covers the content on small screens ------------- */
+@media (max-width: 900px) {
+  .toast-container,
+  .notification-container {
+    left: var(--space-3);
+    right: var(--space-3);
+    top: calc(var(--space-3) + env(safe-area-inset-top));
+    max-width: none;
+  }
+  .toast, .notification { min-width: 0; max-width: none; width: 100%; }
+  .quick-panel-fab { right: var(--space-3); bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); }
+  .v8-boost-dock {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 60dvh;
+    overflow: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .v8-boost-actions { grid-template-columns: 1fr; }
+}
+
+/* ---- Floating controls: one dock in the bottom-right corner, never overlapping ---- */
+.quick-panel-fab { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 1000; }
+.console-toggle-btn {
+  position: fixed !important;
+  right: calc(var(--space-4) + 56px + var(--space-3));
+  bottom: var(--space-4);
+  width: 40px;
+  height: 40px;
+  opacity: 0.75;
+  z-index: 998;
+}
+.console-toggle-btn:hover, .console-toggle-btn:focus-visible { opacity: 1; }
+.v8-boost-dock { right: var(--space-4); bottom: calc(var(--space-4) + 56px + var(--space-3)); }
+@media (max-width: 900px) {
+  .console-toggle-btn { display: none; }
+  .quick-panel-fab { right: var(--space-3); bottom: calc(var(--space-3) + env(safe-area-inset-bottom)); }
+}
+
+/* Rows of buttons and fields wrap instead of overflowing, in every tool. */
+#workspace :where([class*="actions"], [class*="-row"], [class*="toggle"], [class*="toolbar"],
+  [class*="buttons"], [class*="-bar"], [class*="controls"], [class*="panel-header"], [class*="-header"]) {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+#workspace :where(.tool-header) { flex-wrap: nowrap; }
+/* Dense button grids reflow to whatever width is available. */
+#workspace .op-grid,
+#workspace .const-grid,
+#workspace .action-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+}
+
+/* ---- One button look: tool-button hosts are layout-only; the inner .tool-btn is the control ----
+   Tools historically styled the host element as a button too, which drew a button inside a button.
+   Variant is derived from the host's class: toggle/helper buttons are secondary, .active is primary. */
+#workspace tool-button[class] {
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  min-width: 0;
+  max-width: 100%;
+  transform: none !important;
+}
+#workspace tool-button[class]:is(
+  [class*="secondary"],
+  [class*="small"],
+  [class*="-sm"],
+  [class*="tiny"],
+  [class*="chip"],
+  [class*="const-"],
+  [class*="quick-"],
+  [class*="example"],
+  [class*="template"],
+  [class*="starter"],
+  [class*="scenario"],
+  [class*="transform-card"],
+  [class*="toolbar-btn"],
+  [class*="inline-btn"],
+  [class*="add-btn"],
+  [class*="copy-"],
+  [class*="clear-"],
+  [class*="direction-btn"],
+  [class*="auth-btn"],
+  [class*="btn-icon"],
+  [class*="filter-"]
+):not(.active, .primary, [class*="btn-primary"], [class*="btn-accent"]) > .tool-btn:not(.danger, .success) {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+#workspace tool-button[class]:is(
+  [class*="secondary"],
+  [class*="small"],
+  [class*="-sm"],
+  [class*="tiny"],
+  [class*="chip"],
+  [class*="const-"],
+  [class*="quick-"],
+  [class*="example"],
+  [class*="template"],
+  [class*="starter"],
+  [class*="scenario"],
+  [class*="transform-card"],
+  [class*="toolbar-btn"],
+  [class*="inline-btn"],
+  [class*="add-btn"],
+  [class*="copy-"],
+  [class*="clear-"],
+  [class*="direction-btn"],
+  [class*="auth-btn"],
+  [class*="btn-icon"],
+  [class*="filter-"]
+):not(.active, .primary, [class*="btn-primary"], [class*="btn-accent"]) > .tool-btn:not(.danger, .success):hover {
+  background: var(--bg-tertiary);
+}
+#workspace tool-button[class*="danger"] > .tool-btn { background: var(--error); color: #fff; }
+#workspace tool-button[class*="success"] > .tool-btn { background: var(--success); color: #fff; }
+#workspace tool-button[class*="accent"] > .tool-btn { background: color-mix(in srgb, var(--accent) 70%, #8b5cf6); color: #fff; }
+
+/* Labels may wrap in narrow cells instead of being clipped. */
+#workspace .tool-btn {
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+}
+#workspace :where(.op-grid, .const-grid, .action-row) > tool-button { display: block; }
+#workspace :where(.op-grid, .const-grid, .action-row) > tool-button > .tool-btn { width: 100%; }
+
+#workspace .input-section { flex-wrap: wrap; }
+#workspace .input-section > :is(input, tool-input) { flex: 1 1 220px; min-width: 0; }
+
+/* Field hosts are layout-only too: the inner control draws the border, so no box-in-a-box. */
+#workspace :is(tool-select, tool-input, tool-textarea)[class] {
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+#workspace tool-textarea { display: flex; flex-direction: column; }
+#workspace tool-textarea > textarea { flex: 1 0 auto; width: 100%; }
+#workspace tool-button[class] > .tool-btn { max-width: 100%; }
+#workspace :is([class*="toggle"], [class*="btn-group"], [class*="segment"]) > tool-button { flex: 1 1 0; }
+#workspace :is([class*="toggle"], [class*="btn-group"], [class*="segment"]) > tool-button > .tool-btn { width: 100%; }
+
+/* The drawer must stack above the backdrop, so #app may not trap it in its own stacking context. */
+body.sidebar-narrow #app { isolation: auto; }
+
+#workspace :is(tool-input, tool-select) { display: inline-block; max-width: 100%; vertical-align: middle; }
+#workspace :is(tool-input, tool-select) > :is(input, select) { max-width: 100%; box-sizing: border-box; }

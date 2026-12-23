@@ -10,6 +10,8 @@
  * - One-click productivity boost
  */
 
+import { shortcuts } from './shortcuts.js';
+
 class QuickPanel {
   constructor() {
     this.isOpen = false;
@@ -199,12 +201,16 @@ class QuickPanel {
         }
         lastEscPress = now;
       }
+    });
 
-      // Ctrl+Shift+Q - Toggle quick panel
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Q') {
-        e.preventDefault();
-        this.togglePanel();
-      }
+    // Ctrl+Shift+Q quits the browser and cannot be overridden by a page.
+    shortcuts.register({
+      id: 'quick-panel.toggle',
+      combo: 'Ctrl+Shift+Space',
+      description: 'Quick Panel (or double-tap Esc)',
+      group: 'Panels',
+      allowInInput: true,
+      handler: () => this.togglePanel()
     });
   }
 
@@ -249,7 +255,7 @@ class QuickPanel {
         `).join('')}
       </div>
       <div class="quick-panel-footer">
-        <span class="hint">Double-tap ESC or Ctrl+Shift+Q to toggle</span>
+        <span class="hint">Double-tap ESC or Ctrl+Shift+Space to toggle</span>
       </div>
     `;
 

@@ -14,7 +14,22 @@
   "name": "FIX Parser",
   "description": "Advanced FIX protocol parser with repeating groups, message builder, and session log analysis",
   "category": "Developer Tools",
-  "keywords": ["fix", "parser", "financial", "protocol", "trading", "message", "decoder", "builder", "session"]
+  "keywords": [
+    "fix",
+    "parser",
+    "financial",
+    "protocol",
+    "trading",
+    "message",
+    "decoder",
+    "builder",
+    "session"
+  ],
+  "ux": {
+    "primary": "#fix-input",
+    "run": "#parse-btn",
+    "live": true
+  }
 }
 </script>
 
@@ -50,14 +65,7 @@
     </div>
 
     <div class="output-section">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="parsed">Parsed View</button>
-        <button class="tab-btn" data-tab="builder">Message Builder</button>
-        <button class="tab-btn" data-tab="session">Session Log</button>
-        <button class="tab-btn" data-tab="raw">Raw View</button>
-        <button class="tab-btn" data-tab="json">JSON</button>
-        <button class="tab-btn" data-tab="export">Export</button>
-      </div>
+      <tool-tabs id="output-tabs" value="parsed" panels='#{value}-tab' options='[{"value": "parsed", "label": "Parsed View"}, {"value": "builder", "label": "Message Builder"}, {"value": "session", "label": "Session Log"}, {"value": "raw", "label": "Raw View"}, {"value": "json", "label": "JSON"}, {"value": "export", "label": "Export"}]'></tool-tabs>
 
       <!-- Parsed View Tab -->
       <div class="tab-content active" id="parsed-tab">

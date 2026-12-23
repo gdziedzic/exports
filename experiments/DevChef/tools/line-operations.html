@@ -29,10 +29,7 @@
     <div class="operations-layout">
       <!-- Tab Navigation -->
       <div class="operations-panel">
-        <div class="tab-navigation">
-          <button class="tab-btn active" data-tab="quick">⚡ Quick Transforms</button>
-          <button class="tab-btn" data-tab="code">💻 Code Transforms</button>
-        </div>
+        <tool-tabs id="op-tabs" value="quick" variant="tabs" panels='#tab-{value}' options='[{"value": "quick", "label": "\u26a1 Quick Transforms"}, {"value": "code", "label": "\ud83d\udcbb Code Transforms"}]'></tool-tabs>
 
         <!-- Quick Transforms Tab -->
         <div class="tab-content active" id="tab-quick">
@@ -899,12 +896,7 @@ export const DevChefTool = {
     const outputText = container.querySelector('#output-text');
 
     // Tab switching
-    container.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const targetTab = e.target.dataset.tab;
-        this.switchTab(targetTab);
-      });
-    });
+    container.querySelector('#op-tabs')?.addEventListener('change', (e) => this.switchTab(e.detail.value));
 
     // Apply All button
     container.querySelector('#apply-all-btn')?.addEventListener('click', () => {
@@ -918,7 +910,7 @@ export const DevChefTool = {
 
     // Run code button (for custom transforms)
     container.querySelector('.run-code-btn')?.addEventListener('click', (e) => {
-      const operation = e.target.dataset.op;
+      const operation = e.currentTarget.dataset.op;
       this.performOperation(operation);
     });
 
@@ -968,22 +960,8 @@ export const DevChefTool = {
 
   switchTab(tabName) {
     // Update tab buttons
-    this.container.querySelectorAll('.tab-btn').forEach(btn => {
-      if (btn.dataset.tab === tabName) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
-    });
-
-    // Update tab content
-    this.container.querySelectorAll('.tab-content').forEach(content => {
-      if (content.id === `tab-${tabName}`) {
-        content.classList.add('active');
-      } else {
-        content.classList.remove('active');
-      }
-    });
+    const tabs = this.container.querySelector('#op-tabs');
+    if (tabs && tabs.value !== tabName) tabs.value = tabName;
   },
 
   getSnippets() {
@@ -1051,7 +1029,7 @@ return line.split(' ').map(w =>
 
   applySelectedOperations() {
     // Get all checked operations in DOM order
-    const checkboxes = this.container.querySelectorAll('.op-checkbox:checked');
+    const checkboxes = Array.from(this.container.querySelectorAll('.op-checkbox')).filter(cb => cb.checked);
 
     if (checkboxes.length === 0) {
       return; // No operations selected

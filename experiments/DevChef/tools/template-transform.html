@@ -14,7 +14,15 @@
   "name": "Template Transform",
   "category": "Development",
   "description": "Transform data using Jinja2-style templates with live preview",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "collapse": [
+      {
+        "selector": ".template-toolbar",
+        "label": "Template snippets (variables, loops, filters)"
+      }
+    ]
+  }
 }
 </script>
 
@@ -2088,7 +2096,7 @@ set -e
 
     container.querySelectorAll('.toolbar-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const insert = e.target.dataset.insert;
+        const insert = e.currentTarget.dataset.insert;
         this.insertAtCursor(templateInput, insert);
       });
     });

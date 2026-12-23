@@ -97,18 +97,8 @@
     </div>
 
     <!-- Generated Code Modal -->
-    <div id="code-modal" class="modal hidden">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3>Generated Mock Server Code</h3>
-          <button id="close-modal-btn" class="btn-icon">×</button>
-        </div>
-        <div class="modal-body">
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="express">Express.js</button>
-            <button class="tab-btn" data-tab="json-server">JSON Server</button>
-            <button class="tab-btn" data-tab="interceptor">Fetch Interceptor</button>
-          </div>
+    <tool-dialog id="code-modal" heading="Generated Mock Server Code">
+          <tool-tabs id="mock-tabs" value="express" variant="tabs" panels='#{value}-tab' options='[{"value": "express", "label": "Express.js"}, {"value": "json-server", "label": "JSON Server"}, {"value": "interceptor", "label": "Fetch Interceptor"}]'></tool-tabs>
           <div class="tab-content">
             <div id="express-tab" class="tab-pane active">
               <pre id="express-code"></pre>
@@ -123,9 +113,7 @@
               <button class="copy-btn" data-target="interceptor-code">Copy Code</button>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+    </tool-dialog>
   </div>
 </template>
 
@@ -362,41 +350,6 @@
   max-height: 300px;
 }
 
-.modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal-content {
-  background: var(--bg-primary);
-  border-radius: 12px;
-  width: 90%;
-  max-width: 900px;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.modal-header h3 {
-  margin: 0;
-}
 
 .btn-icon {
   background: none;
@@ -415,11 +368,6 @@
 
 .btn-icon:hover {
   background: var(--bg-hover);
-}
-
-.modal-body {
-  padding: 20px;
-  overflow-y: auto;
 }
 
 .tabs {
@@ -487,7 +435,8 @@
 
 <!-- Module -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile, readFileAsText } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export function init(context) {
   const { container } = context;
@@ -521,7 +470,6 @@ export function init(context) {
   const deleteEndpointBtn = container.querySelector('#delete-endpoint-btn');
   const cancelEditBtn = container.querySelector('#cancel-edit-btn');
 
-  const closeModalBtn = container.querySelector('#close-modal-btn');
 
   // Event Listeners
   addEndpointBtn.addEventListener('click', () => {
@@ -547,20 +495,8 @@ export function init(context) {
   deleteEndpointBtn.addEventListener('click', deleteEndpoint);
   cancelEditBtn.addEventListener('click', hideEditor);
 
-  closeModalBtn.addEventListener('click', () => {
-    codeModal.classList.add('hidden');
-  });
 
   // Tab switching
-  container.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      container.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      container.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      container.querySelector(`#${tab}-tab`).classList.add('active');
-    });
-  });
 
   // Copy buttons
   container.querySelectorAll('.copy-btn').forEach(btn => {
@@ -647,7 +583,7 @@ export function init(context) {
 
       // Validation
       if (!endpoint.path) {
-        alert('Path is required');
+        notifications.warning('Path is required');
         return;
       }
 
@@ -660,12 +596,12 @@ export function init(context) {
       hideEditor();
       renderEndpoints();
     } catch (error) {
-      alert('Error: ' + error.message);
+      notifications.error('Error: ' + error.message);
     }
   }
 
-  function deleteEndpoint() {
-    if (editingIndex >= 0 && confirm('Delete this endpoint?')) {
+  async function deleteEndpoint() {
+    if (editingIndex >= 0 && await notifications.confirm('Delete this endpoint?', { title: 'Delete endpoint', confirmText: 'Delete', type: 'warning' })) {
       endpoints.splice(editingIndex, 1);
       hideEditor();
       renderEndpoints();
@@ -707,13 +643,7 @@ export function init(context) {
   function exportConfig() {
     const config = { endpoints };
     const json = JSON.stringify(config, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `mock-api-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(json, `mock-api-${Date.now()}.json`, 'application/json');
   }
 
   function importSwagger() {
@@ -724,11 +654,9 @@ export function init(context) {
       const file = e.target.files[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = (event) => {
+      readFileAsText(file).then(async content => {
         try {
           let spec;
-          const content = event.target.result;
 
           // Try to parse as JSON first
           try {
@@ -738,7 +666,7 @@ export function init(context) {
             try {
               spec = parseSimpleYAML(content);
             } catch (yamlError) {
-              alert('Error: Could not parse file as JSON or YAML. Please use JSON format for best compatibility.');
+              notifications.error('Error: Could not parse file as JSON or YAML. Please use JSON format for best compatibility.');
               return;
             }
           }
@@ -747,14 +675,15 @@ export function init(context) {
           const parsedEndpoints = parseSwaggerSpec(spec);
 
           if (parsedEndpoints.length === 0) {
-            alert('No endpoints found in the specification.');
+            notifications.warning('No endpoints found in the specification.');
             return;
           }
 
           // Ask user if they want to merge or replace
-          const shouldMerge = confirm(
+          const shouldMerge = await notifications.confirm(
             `Found ${parsedEndpoints.length} endpoint(s).\n\n` +
-            `Click OK to ADD to existing endpoints, or Cancel to REPLACE all endpoints.`
+            `Add to existing endpoints, or replace them all?`,
+            { title: 'Import endpoints', confirmText: 'Add', cancelText: 'Replace all' }
           );
 
           if (shouldMerge) {
@@ -764,13 +693,12 @@ export function init(context) {
           }
 
           renderEndpoints();
-          alert(`Successfully imported ${parsedEndpoints.length} endpoint(s)!`);
+          notifications.success(`Successfully imported ${parsedEndpoints.length} endpoint(s)!`);
         } catch (error) {
           console.error('Import error:', error);
-          alert('Error importing Swagger/OpenAPI: ' + error.message);
+          notifications.error('Error importing Swagger/OpenAPI: ' + error.message);
         }
-      };
-      reader.readAsText(file);
+      }).catch(error => notifications.error('Error reading file: ' + error.message));
     };
     input.click();
   }
@@ -778,7 +706,7 @@ export function init(context) {
   function parseSimpleYAML(yamlText) {
     // Very basic YAML to JSON conversion for simple cases
     // This is a simplified parser and may not work for complex YAML
-    alert('YAML support is limited. For best results, please convert your Swagger/OpenAPI file to JSON format.');
+    notifications.warning('YAML support is limited. For best results, please convert your Swagger/OpenAPI file to JSON format.');
     throw new Error('YAML parsing not fully supported. Please use JSON format.');
   }
 
@@ -957,17 +885,11 @@ export function init(context) {
       const file = e.target.files[0];
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const config = JSON.parse(event.target.result);
-          endpoints = config.endpoints || [];
-          renderEndpoints();
-        } catch (error) {
-          alert('Error importing config: ' + error.message);
-        }
-      };
-      reader.readAsText(file);
+      readFileAsText(file).then(text => {
+        const config = JSON.parse(text);
+        endpoints = config.endpoints || [];
+        renderEndpoints();
+      }).catch(error => notifications.error('Error importing config: ' + error.message));
     };
     input.click();
   }
@@ -976,7 +898,7 @@ export function init(context) {
     generateExpressCode();
     generateJsonServerCode();
     generateInterceptorCode();
-    codeModal.classList.remove('hidden');
+    codeModal.open();
   }
 
   function generateExpressCode() {

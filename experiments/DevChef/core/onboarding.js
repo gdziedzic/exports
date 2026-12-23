@@ -22,7 +22,7 @@ class OnboardingManager {
     this.tourSteps = [
       {
         id: 'welcome',
-        title: 'Welcome to DevChef V2.6! 🎉',
+        title: 'Welcome to DevChef',
         content: `
           <p>DevChef is the most powerful offline-first developer productivity platform.</p>
           <p>Let's take a quick tour of the revolutionary features!</p>
@@ -108,12 +108,12 @@ class OnboardingManager {
         id: 'workspaces',
         title: 'Multi-Panel Workspaces 🖥️',
         content: `
-          <p>Split your workspace with Ctrl+W.</p>
+          <p>Split your workspace with Ctrl+Shift+K.</p>
           <p>Work with multiple tools side-by-side in horizontal, vertical, or grid layouts.</p>
         `,
         target: null,
         position: 'center',
-        demo: 'Ctrl+W'
+        demo: 'Ctrl+Shift+K'
       },
       {
         id: 'clipboard',

@@ -69,13 +69,7 @@
     <div class="tool-section">
       <label class="section-label">🎨 Harmonious Themes</label>
       <p class="section-hint">Generate color schemes based on color theory</p>
-      <div class="theme-tabs">
-        <button class="theme-tab active" data-scheme="complementary">Complementary</button>
-        <button class="theme-tab" data-scheme="analogous">Analogous</button>
-        <button class="theme-tab" data-scheme="triadic">Triadic</button>
-        <button class="theme-tab" data-scheme="tetradic">Tetradic</button>
-        <button class="theme-tab" data-scheme="monochromatic">Monochromatic</button>
-      </div>
+      <tool-tabs id="scheme-tabs" value="complementary" variant="segmented" options='[{"value": "complementary", "label": "Complementary"}, {"value": "analogous", "label": "Analogous"}, {"value": "triadic", "label": "Triadic"}, {"value": "tetradic", "label": "Tetradic"}, {"value": "monochromatic", "label": "Monochromatic"}]'></tool-tabs>
       <div id="harmony-palette" class="harmony-palette"></div>
     </div>
 
@@ -489,14 +483,8 @@ export const DevChefTool = {
     });
 
     // Theme tabs
-    const themeTabs = container.querySelectorAll(".theme-tab");
-    themeTabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        themeTabs.forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        const scheme = tab.dataset.scheme;
-        this.generateHarmony(this.currentColor, scheme);
-      });
+    container.querySelector("#scheme-tabs")?.addEventListener("change", (e) => {
+      this.generateHarmony(this.currentColor, e.detail.value);
     });
 
     // Theme analyzer
@@ -535,8 +523,7 @@ export const DevChefTool = {
     this.generateShades(hex);
 
     // Update harmony with current scheme
-    const activeTab = this.container.querySelector(".theme-tab.active");
-    const scheme = activeTab?.dataset.scheme || "complementary";
+    const scheme = this.container.querySelector("#scheme-tabs")?.value || "complementary";
     this.generateHarmony(hex, scheme);
   },
 

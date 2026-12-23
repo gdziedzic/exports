@@ -1,6 +1,6 @@
 {
   "name": "devchef",
-  "version": "11.5.0",
+  "version": "12.0.0",
   "description": "DevChef V7 - State-of-the-art developer productivity platform with flawless UX",
   "type": "module",
   "scripts": {
@@ -12,8 +12,11 @@
     "test:report": "playwright show-report",
     "test:install": "playwright install",
     "test:unit": "vitest run",
+    "check:syntax": "node scripts/check-syntax.mjs",
     "test:unit:watch": "vitest",
-    "generate:tools-readme": "node scripts/generate-tool-readme.mjs"
+    "generate:tools-readme": "node scripts/generate-tool-readme.mjs",
+    "sync:index": "node scripts/sync-tool-index.mjs",
+    "check:index": "node scripts/sync-tool-index.mjs --check"
   },
   "keywords": [
     "developer-tools",

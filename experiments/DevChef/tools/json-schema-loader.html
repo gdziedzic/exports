@@ -28,10 +28,7 @@
 
     <!-- Tab Navigation -->
     <div class="tool-section">
-      <div class="tab-nav">
-        <button class="tab-btn active" data-tab="from-db">From Database</button>
-        <button class="tab-btn" data-tab="generate">Generate Example</button>
-      </div>
+      <tool-tabs id="schema-tabs" value="from-db" variant="tabs" panels='#tab-{value}' options='[{"value": "from-db", "label": "From Database"}, {"value": "generate", "label": "Generate Example"}]'></tool-tabs>
     </div>
 
     <!-- Tab: From Database -->
@@ -419,6 +416,7 @@
 <!-- Tool Module Logic -->
 <script type="module">
 import { copyToClipboard } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -507,10 +505,7 @@ ORDER BY
     this.context = context;
 
     // Tab navigation
-    const tabBtns = container.querySelectorAll('.tab-btn');
-    tabBtns.forEach(btn => {
-      btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
-    });
+    container.querySelector('#schema-tabs')?.addEventListener('change', e => this.switchTab(e.detail.value));
 
     // Query copy buttons
     const copyQueryBtns = container.querySelectorAll('.copy-query-btn');
@@ -549,14 +544,8 @@ ORDER BY
 
   switchTab(tabName) {
     // Update tab buttons
-    this.container.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
-
-    // Update tab content
-    this.container.querySelectorAll('.tab-content').forEach(content => {
-      content.classList.toggle('active', content.id === `tab-${tabName}`);
-    });
+    const tabs = this.container.querySelector('#schema-tabs');
+    if (tabs && tabs.value !== tabName) tabs.value = tabName;
   },
 
   showQuery(dbType) {
@@ -572,7 +561,7 @@ ORDER BY
     copyToClipboard(query, {
       onSuccess: () => {
         this.showQuery(dbType);
-        alert(`${dbType.toUpperCase()} query copied to clipboard!`);
+        notifications.warning(`${dbType.toUpperCase()} query copied to clipboard!`);
       }
     });
   },
@@ -583,7 +572,7 @@ ORDER BY
     const hasHeader = this.container.querySelector('#has-header')?.checked || false;
 
     if (!input.trim()) {
-      alert('Please paste query results');
+      notifications.warning('Please paste query results');
       return;
     }
 
@@ -616,7 +605,7 @@ ORDER BY
       this.showStats(schema);
 
     } catch (error) {
-      alert(`Error parsing results: ${error.message}`);
+      notifications.error(`Error parsing results: ${error.message}`);
       console.error(error);
     }
   },
@@ -1006,14 +995,14 @@ ORDER BY
       if (outputEl) outputEl.value = formatted;
       this.context.setOutput(formatted);
     } catch (error) {
-      alert(`Error formatting JSON: ${error.message}`);
+      notifications.error(`Error formatting JSON: ${error.message}`);
     }
   },
 
   validateSchema() {
     const output = this.context.getOutput();
     if (!output.trim()) {
-      alert('No schema to validate');
+      notifications.warning('No schema to validate');
       return;
     }
 
@@ -1040,13 +1029,13 @@ ORDER BY
       }
 
       if (errors.length === 0) {
-        alert('✓ Schema is valid!\n\nTables: ' + schema.tables.length + '\nTotal columns: ' + schema.tables.reduce((sum, t) => sum + (t.columns?.length || 0), 0));
+        notifications.success('✓ Schema is valid!\n\nTables: ' + schema.tables.length + '\nTotal columns: ' + schema.tables.reduce((sum, t) => sum + (t.columns?.length || 0), 0));
       } else {
-        alert('Schema validation errors:\n\n' + errors.join('\n'));
+        notifications.warning('Schema validation errors:\n\n' + errors.join('\n'));
       }
 
     } catch (error) {
-      alert(`Invalid JSON: ${error.message}`);
+      notifications.error(`Invalid JSON: ${error.message}`);
     }
   },
 

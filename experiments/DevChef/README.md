@@ -147,14 +147,14 @@ One system to favorite tools, snippets, actions, workspaces, and more.
 
 **Features:**
 - **Unified System**: Favorite tools, snippets, actions, workspaces, pipelines, anything!
-- **Quick Access**: Instant access with `Ctrl+Shift+F`
+- **Quick Access**: Instant access with `Ctrl+Alt+F`
 - **Recently Used**: Track and access recently used items (`Ctrl+Shift+R`)
 - **Custom Shortcuts**: Assign keyboard shortcuts to any favorite
 - **Export/Import**: Sync favorites across devices or backup
 - **Smart Categories**: Automatic organization by type
 
 **Keyboard Shortcuts:**
-- `Ctrl+Shift+F` / `Cmd+Shift+F` - Open Favorites Panel
+- `Ctrl+Alt+F` / `Cmd+Option+F` - Open Favorites Panel
 - `Ctrl+Shift+R` / `Cmd+Shift+R` - Show Recently Used
 - `Ctrl+D` / `Cmd+D` - Toggle favorite for current item
 
@@ -208,7 +208,7 @@ Your productivity command center - one click away from everything.
 - **Floating Action Button**: Always accessible, draggable FAB
 - **Quick Access Grid**: Visual access to all productivity features
 - **Search Actions**: Filter actions instantly
-- **Keyboard First**: `Ctrl+Shift+Q` or double-tap ESC
+- **Keyboard First**: `Ctrl+Shift+Space` or double-tap ESC
 - **Customizable**: Add custom actions easily
 
 **Quick Panel Actions:**
@@ -217,7 +217,7 @@ Your productivity command center - one click away from everything.
 - 🚀 Performance - ⚡ Quick Actions
 
 **Keyboard Shortcuts:**
-- `Ctrl+Shift+Q` / `Cmd+Shift+Q` - Toggle Quick Panel
+- `Ctrl+Shift+Space` / `Cmd+Shift+Space` - Toggle Quick Panel
 - `Double-tap ESC` - Toggle Quick Panel
 - `Drag FAB` - Reposition anywhere on screen
 
@@ -254,11 +254,11 @@ Save your current workflow state and restore it later - perfect for power users 
 1. Set up your workflow (open tools, configure settings, enter data)
 2. Press `Ctrl+Shift+S` or click "Save Current" to create a snapshot
 3. Give it a name like "API Testing Flow" or "Data Processing Pipeline"
-4. Restore anytime by pressing `Ctrl+Shift+W` and selecting the snapshot
+4. Restore anytime by pressing `Ctrl+Shift+G` and selecting the snapshot
 
 **Keyboard Shortcuts:**
 - `Ctrl+Shift+S` / `Cmd+Shift+S` - Save current workflow snapshot
-- `Ctrl+Shift+W` / `Cmd+Shift+W` - Open workflow snapshots manager
+- `Ctrl+Shift+G` / `Cmd+Shift+G` - Open workflow snapshots manager
 
 **Use Cases:**
 - **Repeated Workflows**: Save multi-step processes you run frequently
@@ -297,13 +297,13 @@ window.workflowSnapshots.importSnapshots(jsonData, true);
 - `F12` - DevTools Panel
 
 ### ULTIMATE Features (NEW!)
-- `Ctrl+Shift+Q` - Quick Panel (Hub)
-- `Ctrl+Shift+F` - Universal Favorites
+- `Ctrl+Shift+Space` - Quick Panel (Hub)
+- `Ctrl+Alt+F` - Universal Favorites
 - `Ctrl+Shift+R` - Recently Used
 - `Ctrl+Shift+B` - Batch Processor
 - `Ctrl+Shift+H` - Command History
 - `Ctrl+Shift+S` - Save Workflow Snapshot
-- `Ctrl+Shift+W` - Workflow Snapshots Manager
+- `Ctrl+Shift+G` - Workflow Snapshots Manager
 - `Double-tap ESC` - Quick Panel
 
 ---
@@ -549,7 +549,7 @@ npm run test:report             # Open HTML test report
 
 **🤖 AI Assistant & Code Generator** - Natural language interface that generates code, answers questions, and executes commands (`Ctrl+Shift+A`)
 
-**🛠️ Custom Tool Builder** - Create your own tools without coding using visual drag-and-drop interface (`Ctrl+Shift+T`)
+**🛠️ Custom Tool Builder** - Create your own tools without coding using visual drag-and-drop interface (`Ctrl+Shift+D`)
 
 **⚙️ Advanced Automation Engine** - Schedule tasks, event triggers, and conditional workflows that run automatically (`Ctrl+Shift+U`)
 
@@ -602,7 +602,7 @@ Transform complex data workflows into beautiful visual diagrams with our revolut
 - **Connection Validation**: Prevents circular dependencies
 
 **How to use:**
-1. Press `Ctrl+Shift+F` or click the 🎨 icon
+1. Press `Ctrl+Shift+L` or click the 🎨 icon
 2. Drag tools from the left palette onto the canvas
 3. Click and drag from output (blue dot) to input (green dot) to connect
 4. Double-click nodes to configure them
@@ -610,7 +610,7 @@ Transform complex data workflows into beautiful visual diagrams with our revolut
 6. View results in the right preview panel
 
 **Keyboard Shortcuts:**
-- `Ctrl+Shift+F` - Open Flow Canvas
+- `Ctrl+Shift+L` - Open Flow Canvas
 - `Delete` - Remove selected node
 - `Escape` - Deselect / Cancel connection
 - Mouse wheel - Zoom in/out
@@ -749,7 +749,8 @@ DevChef includes 31+ built-in tools organized by category:
 ### Data Formats
 - **JSON Formatter**: Format and validate JSON
 - **CSV/JSON Converter**: Convert between CSV and JSON formats
-- **HTML Converter**: Convert HTML entities and tags
+- **Format Converter**: Convert between JSON, YAML, XML and TOML, and extract values with JSONPath
+- **Table Parser**: Turn SSMS results, console tables, Markdown or CSV into CSV, JSON, SQL INSERTs or Markdown
 - **Diff Checker**: Compare text differences
 
 ### Developer Tools
@@ -774,7 +775,6 @@ DevChef includes 31+ built-in tools organized by category:
 - **Cron Builder**: Build and validate cron expressions
 - **Template Transform**: Transform text with templates
 - **Bimble Transforms**: Advanced text transformations
-- **Code Transformer**: Transform code patterns
 - **Data Pipeline Studio**: Build data transformation pipelines
 - **KQL Builder**: Build Kusto Query Language (KQL) queries for Azure Application Insights
 - **cURL Builder**: Build cURL commands with PowerShell safe mode for HTTP requests
@@ -915,7 +915,7 @@ Chain tools together for automated workflows:
 - **Share**: Export pipelines to share with team (future feature)
 - **Examples**: "Base64 Decode → JSON Format", "SQL Generate → Format → Copy"
 
-#### Multi-Panel Workspaces (Ctrl+W)
+#### Multi-Panel Workspaces (Ctrl+Shift+K)
 Work with multiple tools simultaneously:
 - **Layouts**: Single, Split Horizontal, Split Vertical, Grid (2x2)
 - **Create**: Set up workspace with your preferred layout and tools
@@ -932,7 +932,7 @@ Work with multiple tools simultaneously:
 | `Ctrl+B` | **Snippets Library** - Browse and manage code snippets | V2.5 |
 | `Ctrl+I` | **Productivity Insights** - View analytics dashboard | V2.5 |
 | `Ctrl+P` | **Pipelines** - Manage tool chains and workflows | V2.5 |
-| `Ctrl+W` | **Workspaces** - Switch between workspace layouts | V2.5 |
+| `Ctrl+Shift+K` | **Workspaces** - Switch between workspace layouts | V2.5 |
 | `Ctrl+K` | Open command palette | V2 |
 | `Ctrl+F` | Focus search box | V2 |
 | `Ctrl+D` | Toggle favorite for current tool | V2 |

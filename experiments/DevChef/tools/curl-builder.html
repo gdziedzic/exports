@@ -14,7 +14,24 @@
   "name": "cURL Builder",
   "category": "Development",
   "description": "Build and test HTTP requests with cURL command generator for APIs, webhooks, and HTTP endpoints",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#existing-curl-input",
+    "run": "#import-curl-btn",
+    "live": true,
+    "liveDelay": 600,
+    "collapse": [
+      {
+        "selector": ".scenario-categories .category:nth-child(n+2)",
+        "label": "More scenarios (auth, upload, webhooks, testing)",
+        "group": true
+      },
+      {
+        "selector": ".examples-section",
+        "label": "Tips and examples"
+      }
+    ]
+  }
 }
 </script>
 
@@ -95,12 +112,7 @@
             <input type="text" id="url-input" class="url-input" placeholder="https://api.example.com/v1/users">
           </div>
 
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="headers">Headers</button>
-            <button class="tab-btn" data-tab="auth">Auth</button>
-            <button class="tab-btn" data-tab="body">Body</button>
-            <button class="tab-btn" data-tab="options">Options</button>
-          </div>
+          <tool-tabs id="request-tabs" value="headers" variant="tabs" panels='#{value}-tab' options='[{"value": "headers", "label": "Headers"}, {"value": "auth", "label": "Auth"}, {"value": "body", "label": "Body"}, {"value": "options", "label": "Options"}]'></tool-tabs>
 
           <div id="headers-tab" class="tab-content active">
             <div class="section-header">
@@ -717,7 +729,8 @@
 
 <!-- Tool Module Logic -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -808,17 +821,13 @@ export const DevChefTool = {
     // Scenario buttons
     container.querySelectorAll('.scenario-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const scenarioId = e.target.dataset.scenario;
+        const scenarioId = e.currentTarget.dataset.scenario;
         this.loadScenario(scenarioId);
       });
     });
 
     // Tabs
-    container.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        this.switchTab(e.target.dataset.tab);
-      });
-    });
+    container.querySelector('#request-tabs')?.addEventListener('change', (e) => this.switchTab(e.detail.value));
 
     // Header management
     container.querySelector('#add-header-btn')?.addEventListener('click', () => this.addHeader());
@@ -929,7 +938,7 @@ export const DevChefTool = {
   importCurlCommand() {
     const raw = this.container.querySelector('#existing-curl-input')?.value || '';
     if (!raw.trim()) {
-      alert('Paste a cURL command to import');
+      notifications.warning('Paste a cURL command to import');
       return;
     }
 
@@ -937,7 +946,7 @@ export const DevChefTool = {
     const tokens = this.tokenizeCommand(raw);
     const filtered = tokens[0] === 'curl' ? tokens.slice(1) : tokens;
     if (filtered.length === 0) {
-      alert('Could not parse the cURL command');
+      notifications.error('Could not parse the cURL command');
       return;
     }
 
@@ -1024,12 +1033,8 @@ export const DevChefTool = {
   },
 
   switchTab(tabName) {
-    this.container.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
-    });
-    this.container.querySelectorAll('.tab-content').forEach(content => {
-      content.classList.toggle('active', content.id === `${tabName}-tab`);
-    });
+    const tabs = this.container.querySelector('#request-tabs');
+    if (tabs && tabs.value !== tabName) tabs.value = tabName;
   },
 
   loadScenario(scenarioId) {
@@ -1244,13 +1249,7 @@ export const DevChefTool = {
 
   exportCurl() {
     const curl = this.context.getOutput();
-    const blob = new Blob([curl], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'request.sh';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(curl, 'request.sh', 'text/plain');
   },
 
   onInput(input, context) {

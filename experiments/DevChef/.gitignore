@@ -26,3 +26,7 @@ Thumbs.db
 !icon-192.png
 !icon-512.png
 !screenshot-wide.png
+
+# Local tooling
+.npm-cache/
+.claude/settings.local.json

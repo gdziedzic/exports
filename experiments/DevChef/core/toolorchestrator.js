@@ -348,6 +348,7 @@ class ToolOrchestrator {
       }
 
       // Initialize tool module
+      if (!tool.module && typeof tool.loadModule === 'function') await tool.loadModule();
       if (tool.module && typeof tool.module.init === 'function') {
         const context = this.createToolContext(toolId, data);
         await tool.module.init(context);

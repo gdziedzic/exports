@@ -14,8 +14,22 @@
   "name": "Prompt Forge",
   "description": "Advanced prompt engineering with reusable strategy patterns, few-shot examples, chain-of-thought, and template import/export",
   "category": "Developer Tools",
-  "keywords": ["prompt", "ai", "advanced", "chain-of-thought", "few-shot", "examples", "engineering", "llm", "claude", "chatgpt"],
-  "version": "13.0.0"
+  "keywords": [
+    "prompt",
+    "ai",
+    "advanced",
+    "chain-of-thought",
+    "few-shot",
+    "examples",
+    "engineering",
+    "llm",
+    "claude",
+    "chatgpt"
+  ],
+  "version": "13.0.0",
+  "ux": {
+    "primary": "#pf-task"
+  }
 }
 </script>
 
@@ -68,7 +82,7 @@
         <span class="pf-chevron" aria-hidden="true">›</span>
       </button>
       <div class="pf-slot-body" id="pf-role-body" hidden>
-        <div class="pf-pills" id="pf-role-pills"></div>
+        <tool-chips id="pf-role-pills" style="padding-top:12px"></tool-chips>
         <textarea id="pf-role-custom" class="pf-slot-textarea" rows="2"
           placeholder="Or describe a custom role…"></textarea>
       </div>
@@ -109,7 +123,7 @@
         <span class="pf-chevron" aria-hidden="true">›</span>
       </button>
       <div class="pf-slot-body" id="pf-format-body" hidden>
-        <div class="pf-pills" id="pf-format-pills"></div>
+        <tool-chips id="pf-format-pills" style="padding-top:12px"></tool-chips>
         <textarea id="pf-format-custom" class="pf-slot-textarea" rows="2"
           placeholder="Or describe a custom output format…"></textarea>
       </div>
@@ -442,34 +456,6 @@
   .pf-slot-textarea:focus { border-color: var(--accent); }
   .pf-slot-textarea::placeholder { color: var(--text-secondary); opacity: 0.7; }
 
-  /* Pills */
-  .pf-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 12px;
-  }
-
-  .pf-pill {
-    border: 1px solid var(--border-color);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border-radius: 999px;
-    padding: 5px 13px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color 0.1s, background 0.1s, color 0.1s;
-    white-space: nowrap;
-  }
-
-  .pf-pill:hover { border-color: var(--accent); }
-
-  .pf-pill.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
 
   /* Examples */
   .pf-examples-help {
@@ -741,7 +727,7 @@ import {
   slotSummary,
   presetLabel,
 } from '../core/prompt-slots.js';
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile, saveJSON, loadJSON, readFileAsText, renderChips } from '../core/tool-utils.js';
 
 const STORAGE_KEY = 'promptForge_v13';
 
@@ -1023,14 +1009,12 @@ let container = null;
 const $ = id => container.querySelector(`#${id}`);
 
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  saveJSON(STORAGE_KEY, state);
 }
 
 function restore() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) Object.assign(state, JSON.parse(raw));
-  } catch {}
+  const saved = loadJSON(STORAGE_KEY);
+  if (saved) Object.assign(state, saved);
 }
 
 function toast(msg, isError = false) {
@@ -1096,17 +1080,7 @@ function buildPrompt() {
 // ── Render ───────────────────────────────────────────────────────────────────
 
 function renderPills(containerId, items, activeId, onSelect) {
-  const wrap = $(containerId);
-  wrap.innerHTML = '';
-  items.forEach(item => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pf-pill' + (item.id === activeId ? ' active' : '');
-    btn.textContent = item.label;
-    btn.dataset.id = item.id;
-    btn.addEventListener('click', () => onSelect(item.id === activeId ? null : item.id));
-    wrap.appendChild(btn);
-  });
+  renderChips($(containerId), items, activeId, onSelect);
 }
 
 function renderPatternPresets() {
@@ -1384,13 +1358,7 @@ function removeTemplate(name) {
 function exportTemplates() {
   if (!state.templates.length) { toast('No templates to export', true); return; }
   const json = serializeTemplates(state.templates);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'prompt-forge-templates.json';
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadAsFile(json, 'prompt-forge-templates.json', 'application/json');
   toast('✓ Exported');
 }
 
@@ -1402,20 +1370,14 @@ function triggerImport() {
 function handleImportFile(e) {
   const file = e.target.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      const imported = parseTemplates(ev.target.result);
-      const existing = new Set(state.templates.map(t => t.name));
-      const newOnes = imported.filter(t => !existing.has(t.name));
-      state.templates = [...state.templates, ...newOnes];
-      renderTemplates(); persist();
-      toast(`✓ Imported ${newOnes.length} template${newOnes.length !== 1 ? 's' : ''}`);
-    } catch (err) {
-      toast(err.message, true);
-    }
-  };
-  reader.readAsText(file);
+  readFileAsText(file).then(text => {
+    const imported = parseTemplates(text);
+    const existing = new Set(state.templates.map(t => t.name));
+    const newOnes = imported.filter(t => !existing.has(t.name));
+    state.templates = [...state.templates, ...newOnes];
+    renderTemplates(); persist();
+    toast(`✓ Imported ${newOnes.length} template${newOnes.length !== 1 ? 's' : ''}`);
+  }).catch(err => toast(err.message, true));
 }
 
 // ── Named pill handlers ───────────────────────────────────────────────────────

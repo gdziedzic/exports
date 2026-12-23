@@ -609,7 +609,8 @@
 
 <!-- Tool Module Logic -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -1149,17 +1150,11 @@ Frank,frank@example.com,45,Seattle`,
     const ext = extensions[format] || 'txt';
     const filename = `transformed-data.${ext}`;
 
-    const blob = new Blob([output], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(output, filename, 'text/plain');
   },
 
   generateCode() {
-    alert('Code generation feature: Generate Python/JavaScript/SQL code for your pipeline. Coming in next update!');
+    notifications.warning('Code generation feature: Generate Python/JavaScript/SQL code for your pipeline. Coming in next update!');
   },
 
   loadExample(exampleId) {

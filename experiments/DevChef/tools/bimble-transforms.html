@@ -14,7 +14,15 @@
   "name": "Bimble Transforms",
   "category": "Development",
   "description": "Text manipulation and code generation using pattern-based transformation",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "collapse": [
+      {
+        "selector": ".quick-examples",
+        "label": "Quick examples"
+      }
+    ]
+  }
 }
 </script>
 
@@ -605,7 +613,7 @@ Test/Path,https://example.com/test/path`,
     // Toolbar buttons
     container.querySelectorAll('.toolbar-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const insert = e.target.dataset.insert;
+        const insert = e.currentTarget.dataset.insert;
         this.insertAtCursor(patternInput, insert);
       });
     });
@@ -613,7 +621,7 @@ Test/Path,https://example.com/test/path`,
     // Example buttons
     container.querySelectorAll('.example-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        const exampleId = e.target.dataset.example;
+        const exampleId = e.currentTarget.dataset.example;
         this.loadExample(exampleId);
       });
     });

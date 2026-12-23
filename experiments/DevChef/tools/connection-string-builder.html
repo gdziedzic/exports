@@ -14,7 +14,13 @@
   "name": "Connection String",
   "category": "Database",
   "description": "Build and test SQL Server connection strings",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#existing-connection-string",
+    "run": "#import-connection-string-btn",
+    "live": true,
+    "liveDelay": 600
+  }
 }
 </script>
 
@@ -409,6 +415,7 @@
 <!-- Tool Module Logic -->
 <script type="module">
 import { copyToClipboard } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -474,13 +481,13 @@ export const DevChefTool = {
   importConnectionString() {
     const input = this.container.querySelector("#existing-connection-string")?.value || '';
     if (!input.trim()) {
-      alert('Paste a connection string to import');
+      notifications.warning('Paste a connection string to import');
       return;
     }
 
     const parsed = this.parseConnectionString(input);
     if (Object.keys(parsed).length === 0) {
-      alert('Could not parse the connection string');
+      notifications.error('Could not parse the connection string');
       return;
     }
 
@@ -673,7 +680,7 @@ export const DevChefTool = {
   testFormat() {
     const connStr = this.container.querySelector("#connection-string")?.value;
     if (!connStr) {
-      alert('Please build a connection string first');
+      notifications.warning('Please build a connection string first');
       return;
     }
 
@@ -688,9 +695,9 @@ export const DevChefTool = {
         }
       });
 
-      alert(`Connection string is valid!\n\nParsed ${Object.keys(parsed).length} parameters:\n${Object.keys(parsed).join(', ')}`);
+      notifications.warning(`Connection string is valid!\n\nParsed ${Object.keys(parsed).length} parameters:\n${Object.keys(parsed).join(', ')}`);
     } catch (error) {
-      alert(`Invalid format: ${error.message}`);
+      notifications.error(`Invalid format: ${error.message}`);
     }
   },
 

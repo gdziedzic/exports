@@ -304,7 +304,7 @@ export const DevChefTool = {
     }
 
     // Set up operation checkboxes
-    const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+    const checkboxes = container.querySelectorAll('tool-checkbox');
     checkboxes.forEach(checkbox => {
       checkbox.addEventListener("change", () => {
         if (context.input) {

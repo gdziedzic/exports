@@ -14,7 +14,13 @@
   "name": "SQL Join Helper",
   "category": "Database",
   "description": "Visual SQL JOIN builder with relationship mapping",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "primary": "#existing-query-input",
+    "run": "#import-query-btn",
+    "live": true,
+    "liveDelay": 600
+  }
 }
 </script>
 
@@ -433,6 +439,7 @@
 <!-- Tool Module Logic -->
 <script type="module">
 import { copyToClipboard } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const DevChefTool = {
   container: null,
@@ -489,7 +496,7 @@ export const DevChefTool = {
   importExistingInput() {
     const input = this.container.querySelector('#existing-query-input')?.value || '';
     if (!input.trim()) {
-      alert('Paste a SQL query or JSON schema to import');
+      notifications.warning('Paste a SQL query or JSON schema to import');
       return;
     }
 
@@ -512,7 +519,7 @@ export const DevChefTool = {
 
     const parsed = this.parseSQLQuery(trimmed);
     if (!parsed) {
-      alert('Could not parse the SQL query');
+      notifications.error('Could not parse the SQL query');
       return;
     }
 
@@ -809,7 +816,7 @@ export const DevChefTool = {
     const json = jsonSchemaInput?.value || '';
 
     if (!json.trim()) {
-      alert('Please paste a JSON schema');
+      notifications.warning('Please paste a JSON schema');
       return;
     }
 
@@ -817,19 +824,19 @@ export const DevChefTool = {
       const data = JSON.parse(json);
 
       if (!data.tables || !Array.isArray(data.tables)) {
-        alert('Invalid schema format. Expected: {"tables": [...]}');
+        notifications.error('Invalid schema format. Expected: {"tables": [...]}');
         return;
       }
 
       if (data.tables.length === 0) {
-        alert('No tables found in schema');
+        notifications.warning('No tables found in schema');
         return;
       }
 
       this.applySchema(data);
 
     } catch (error) {
-      alert(`Error parsing JSON: ${error.message}`);
+      notifications.error(`Error parsing JSON: ${error.message}`);
       console.error(error);
     }
   },
@@ -1286,7 +1293,7 @@ export const DevChefTool = {
 
   generateSQL() {
     if (this.tables.length === 0) {
-      alert('Please add at least one table');
+      notifications.warning('Please add at least one table');
       return;
     }
 

@@ -3,13 +3,14 @@
  * Handles tool rendering, workspace management, and enhanced UI features
  */
 
+import { applyToolUx, registerToolUxShortcuts } from './tool-ux.js';
 import { ToolRegistry } from './registry.js';
 import { storage } from './storage.js';
 import { searchTools, highlightMatches, groupByCategory } from './search-unified.js';
 import { notifications } from './notifications.js';
 import { workflowSnapshots } from './workflowsnapshots.js';
 import { upgradeLegacyControls } from './components.js';
-import { escapeHtml } from './tool-utils.js';
+import { escapeHtml, downloadAsFile } from './tool-utils.js';
 
 let currentToolId = null;
 let workspaceStyleElement = null;
@@ -20,7 +21,11 @@ let workspaceStyleElement = null;
  * @param {Object} context - Global context object
  * @param {string} workspace - Workspace selector (default: "#workspace")
  * @param {boolean} updateUrl - Whether to update URL query parameter (default: true)
+ * @returns {Promise<void>|undefined} Resolves once the tool is on screen and initialised
+ *   (immediately for warm tools). Undefined when the tool does not exist.
  */
+registerToolUxShortcuts();
+
 export function openTool(id, context, workspace = "#workspace", updateUrl = true) {
   const tool = ToolRegistry.get(id);
 
@@ -49,6 +54,7 @@ export function openTool(id, context, workspace = "#workspace", updateUrl = true
     return;
   }
 
+  const present = () => {
   // Clear previous content
   container.innerHTML = "";
 
@@ -74,60 +80,79 @@ export function openTool(id, context, workspace = "#workspace", updateUrl = true
     context.restoredState = savedState;
   }
 
-  // Initialize the tool (support both old and new formats)
-  try {
-    if (tool.module.init) {
-      // New format: direct export
-      console.log(`Initializing tool (new format): ${tool.manifest.name}`);
-      tool.module.init({ container, ...context });
-    } else if (tool.module.DevChefTool && tool.module.DevChefTool.init) {
-      // Old format: DevChefTool object
-      console.log(`Initializing tool (old format): ${tool.manifest.name}`);
-      tool.module.DevChefTool.init(container, context);
-    } else {
-      console.warn(`Tool ${tool.manifest.name} has no init function`);
-    }
-  } catch (error) {
-    console.error(`Error initializing tool ${tool.manifest.name}:`, error);
-    notifications.error(`Failed to initialize tool: ${error.message}`);
-  }
-
-  // Set up input change handler
-  context.onInputChanged = (input) => {
-    if (tool.module.DevChefTool && tool.module.DevChefTool.onInput) {
-      try {
-        const result = tool.module.DevChefTool.onInput(input, context);
-        if (result && result.output !== undefined) {
-          context.setOutput(result.output);
-        }
-        if (result && result.errors) {
-          console.error("Tool errors:", result.errors);
-        }
-      } catch (error) {
-        console.error("Error in tool onInput:", error);
-        context.setOutput(`Error: ${error.message}`);
-      }
-    }
-  };
-
-  // Trigger initial input processing if there's input
-  if (context.input) {
-    context.onInputChanged(context.input);
-  }
-
-  // Update sidebar active state
+  // Instant feedback first: the template, styles, sidebar state and recents are already on screen.
   updateSidebarActiveState(id);
-
-  // Update recent tools display
   updateRecentTools(context);
 
-  console.log(`Opened tool: ${tool.manifest.name}`);
+  const finish = () => {
+    // Initialize the tool (support both old and new formats)
+    try {
+      if (tool.module.init) {
+        // New format: direct export
+        tool.module.init({ container, ...context });
+      } else if (tool.module.DevChefTool && tool.module.DevChefTool.init) {
+        // Old format: DevChefTool object
+        tool.module.DevChefTool.init(container, context);
+      } else {
+        console.warn(`Tool ${tool.manifest.name} has no init function`);
+      }
+    } catch (error) {
+      console.error(`Error initializing tool ${tool.manifest.name}:`, error);
+      notifications.error(`Failed to initialize tool: ${error.message}`);
+    }
+
+    // Set up input change handler
+    context.onInputChanged = (input) => {
+      if (tool.module.DevChefTool && tool.module.DevChefTool.onInput) {
+        try {
+          const result = tool.module.DevChefTool.onInput(input, context);
+          if (result && result.output !== undefined) {
+            context.setOutput(result.output);
+          }
+          if (result && result.errors) {
+            console.error("Tool errors:", result.errors);
+          }
+        } catch (error) {
+          console.error("Error in tool onInput:", error);
+          context.setOutput(`Error: ${error.message}`);
+        }
+      }
+    };
+
+    // Trigger initial input processing if there's input
+    if (context.input) {
+      context.onInputChanged(context.input);
+    }
+
+    // Shared UX: autofocus, Ctrl+Enter, optional live results
+    applyToolUx(container, tool.manifest);
+  };
+
+  finish();
+  };
+
+  // Tool files and modules load lazily and are normally warm already (hover/idle prefetch), so
+  // this is synchronous. On a cold first visit the previous tool stays on screen and the new one
+  // appears fully interactive a few milliseconds later: never a half-initialised UI.
+  if (tool.templateHtml != null && tool.module) {
+    present();
+    return Promise.resolve();
+  }
+  document.body.dataset.toolLoading = id;
+  updateSidebarActiveState(id);
+  return tool.loadModule()
+    .then(() => { if (currentToolId === id) present(); })
+    .catch((error) => {
+      console.error(`Failed to load tool ${tool.manifest.name}:`, error);
+      if (currentToolId === id) notifications.error(`Failed to load ${tool.manifest.name}: ${error.message}`);
+    })
+    .finally(() => { if (document.body.dataset.toolLoading === id) delete document.body.dataset.toolLoading; });
 }
 
 function renderHomeContent(container) {
   container.innerHTML = `
     <div class="welcome-screen">
-      <h2>Welcome to DevChef V11.5</h2>
+      <h2>Welcome to DevChef 12</h2>
       <p>True game changer workflow hub for fast offline-first tool work</p>
       <p>Press <kbd>Ctrl+K</kbd> for Command Palette or <kbd>/</kbd> to jump into search</p>
       <p style="margin-top: 18px; color: var(--text-secondary);">
@@ -630,13 +655,7 @@ export function updateRecentTools(context) {
  */
 export function exportSettings() {
   const data = storage.exportData();
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `devchef-v2-export-${Date.now()}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadAsFile(JSON.stringify(data, null, 2), `devchef-v2-export-${Date.now()}.json`, 'application/json');
   notifications.success('Settings exported successfully');
 }
 
@@ -1111,13 +1130,7 @@ export function exportWorkflowSnapshots() {
 
   try {
     const jsonData = workflowSnapshots.exportSnapshots();
-    const blob = new Blob([jsonData], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `devchef-workflow-snapshots-${Date.now()}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(jsonData, `devchef-workflow-snapshots-${Date.now()}.json`, 'application/json');
     notifications.success('Workflow snapshots exported');
   } catch (error) {
     console.error('Export failed:', error);

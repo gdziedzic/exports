@@ -16,7 +16,8 @@ DevChef includes comprehensive keyboard navigation for the tools panel, allowing
 | **End** | Jump to last tool |
 | **Enter** | Open the currently selected tool |
 | **Escape** | Clear search and reset selection |
-| **Ctrl+Shift+F** (or **Cmd+Shift+F**) | Focus the search box |
+| **/** | Focus the search box (when not typing in a field) |
+| **Ctrl+Shift+F** (or **Cmd+Shift+F**) | Open Deep Search |
 
 ### Visual Feedback
 
@@ -28,7 +29,7 @@ When a tool is selected via keyboard:
 
 ### How It Works
 
-1. **Focus the search box**: Click in the search box or press `Ctrl+Shift+F` (or `Cmd+Shift+F` on Mac)
+1. **Focus the search box**: Click in the search box or press `/`
 
 2. **Navigate tools**: Use `ArrowDown` and `ArrowUp` to move through the list
    - The selection wraps at the boundaries (pressing `ArrowUp` at the first tool deselects all)
@@ -154,3 +155,25 @@ Potential improvements:
 - Add visual indication of keyboard mode activation
 - Support Tab/Shift+Tab for navigation
 - Remember last selected tool across sessions
+
+## Global Shortcuts
+
+All global shortcuts are declared in one place, `core/shortcuts.js`. Press `?` in the app for the
+list generated from what is actually bound. To add one:
+
+```js
+import { shortcuts } from './shortcuts.js';
+
+shortcuts.register({
+  id: 'my-feature.open',          // unique
+  combo: 'Ctrl+Shift+J',          // Ctrl/Cmd are the same ("Mod")
+  description: 'Open my feature', // shown in the help dialog
+  group: 'Panels',
+  handler: () => open(),
+});
+```
+
+`register()` returns `false` (and logs an error) if the combo is already taken or is one browsers
+never let a page override (Ctrl+N/T/W, Ctrl+Shift+N/T/W/Q). The e2e suite fails on any rejected
+registration, and a unit test fails on hand-written `ctrlKey ... e.key` matching outside the registry.
+Avoid `Alt` combos: on many keyboard layouts (e.g. Polish) Ctrl+Alt is AltGr and types characters.

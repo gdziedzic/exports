@@ -5,10 +5,7 @@
  * The shell is optional and sits above core/components.js and tool-utils.js.
  */
 
-import {
-  copyToClipboard,
-  downloadAsFile
-} from './tool-utils.js';
+import { copyToClipboard, downloadAsFile, escapeHtml } from './tool-utils.js';
 import {
   hasRunnableExampleData,
   normalizeToolExamples
@@ -552,15 +549,5 @@ function getDefaultStorage() {
   return typeof window !== 'undefined' ? window.localStorage : null;
 }
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
-
-function escapeAttribute(value) {
-  return escapeHtml(value)
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+// Text and attribute contexts share one escaper (it escapes quotes too).
+const escapeAttribute = escapeHtml;

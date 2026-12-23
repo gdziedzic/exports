@@ -1,3 +1,5 @@
+import { copyToClipboard, downloadAsFile, escapeHtml } from '../core/tool-utils.js';
+
 // FIX Parser - Comprehensive FIX Protocol Parser
 // Enhanced with repeating groups, message builder, session log analysis, and export features
 
@@ -644,7 +646,7 @@ function createFieldRow(field, index) {
   copyBtn.className = 'icon-btn';
   copyBtn.textContent = '📋';
   copyBtn.title = 'Copy value';
-  copyBtn.addEventListener('click', () => copyToClipboard(field.value));
+  copyBtn.addEventListener('click', () => copyWithFeedback(field.value, copyBtn));
 
   actionsDiv.appendChild(infoBtn);
   actionsDiv.appendChild(copyBtn);
@@ -932,13 +934,8 @@ function compactRawMessage() {
 }
 
 function switchTab(tabName) {
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tabName);
-  });
-
-  document.querySelectorAll('.tab-content').forEach(content => {
-    content.classList.toggle('active', content.id === `${tabName}-tab`);
-  });
+  const tabs = document.querySelector('#output-tabs');
+  if (tabs && tabs.value !== tabName) tabs.value = tabName;
 }
 
 function clearAll() {
@@ -1362,8 +1359,8 @@ function exportHTML() {
         <tr>
           <td class="tag">${field.tag}</td>
           <td>${field.name}</td>
-          <td class="value">${escapeHTML(field.value)}</td>
-          <td>${escapeHTML(field.description)}</td>
+          <td class="value">${escapeHtml(field.value)}</td>
+          <td>${escapeHtml(field.description)}</td>
         </tr>`;
   });
 
@@ -1393,33 +1390,21 @@ function escapeXML(str) {
             .replace(/'/g, '&apos;');
 }
 
-function escapeHTML(str) {
-  return str.replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#039;');
-}
-
-function copyToClipboard(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = event.target;
-    const originalText = btn.textContent;
-    btn.textContent = '✓ Copied';
-    setTimeout(() => btn.textContent = originalText, 2000);
-  }).catch(() => {
-    showError('Failed to copy to clipboard');
+/** Copy via the shared helper and flash the button label as feedback. */
+function copyWithFeedback(text, btn) {
+  copyToClipboard(text, {
+    onSuccess: () => {
+      if (!btn) return;
+      const originalText = btn.textContent;
+      btn.textContent = '✓ Copied';
+      setTimeout(() => { btn.textContent = originalText; }, 2000);
+    },
+    onError: () => showError('Failed to copy to clipboard')
   });
 }
 
 function downloadFile(filename, content, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadAsFile(content, filename, mimeType);
 }
 
 function showError(message) {
@@ -1523,7 +1508,7 @@ export function init(context) {
     elements.fieldSearch.addEventListener('input', (e) => filterFields(e.target.value));
   }
   if (elements.copyRawBtn) {
-    elements.copyRawBtn.addEventListener('click', () => copyToClipboard(elements.rawOutput.value));
+    elements.copyRawBtn.addEventListener('click', () => copyWithFeedback(elements.rawOutput.value, elements.copyRawBtn));
   }
   if (elements.formatRawBtn) {
     elements.formatRawBtn.addEventListener('click', formatRawMessage);
@@ -1532,7 +1517,7 @@ export function init(context) {
     elements.compactRawBtn.addEventListener('click', compactRawMessage);
   }
   if (elements.copyJsonBtn) {
-    elements.copyJsonBtn.addEventListener('click', () => copyToClipboard(elements.jsonOutput.textContent));
+    elements.copyJsonBtn.addEventListener('click', () => copyWithFeedback(elements.jsonOutput.textContent, elements.copyJsonBtn));
   }
   if (elements.downloadJsonBtn) {
     elements.downloadJsonBtn.addEventListener('click', () => downloadFile('fix-message.json', elements.jsonOutput.textContent, 'application/json'));
@@ -1563,9 +1548,7 @@ export function init(context) {
   }
 
   // Tab switching
-  container.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-  });
+  container.querySelector('#output-tabs')?.addEventListener('change', e => switchTab(e.detail.value));
 
   // Keyboard shortcuts
   if (elements.fixInput) {

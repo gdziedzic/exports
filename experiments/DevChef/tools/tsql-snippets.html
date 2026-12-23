@@ -32,14 +32,7 @@
 
     <div class="tool-section">
       <label class="section-label">Categories</label>
-      <div class="category-tabs">
-        <button class="category-tab active" data-category="all">All</button>
-        <button class="category-tab" data-category="queries">Queries</button>
-        <button class="category-tab" data-category="procedures">Procedures</button>
-        <button class="category-tab" data-category="tables">Tables</button>
-        <button class="category-tab" data-category="performance">Performance</button>
-        <button class="category-tab" data-category="maintenance">Maintenance</button>
-      </div>
+      <tool-chips id="category-chips" required value="all" options='[{"value": "all", "label": "All"}, {"value": "queries", "label": "Queries"}, {"value": "procedures", "label": "Procedures"}, {"value": "tables", "label": "Tables"}, {"value": "performance", "label": "Performance"}, {"value": "maintenance", "label": "Maintenance"}]'></tool-chips>
     </div>
 
     <div class="tool-section">
@@ -254,7 +247,7 @@
 
 <!-- Tool Module Logic -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, escapeHtml } from '../core/tool-utils.js';
 
 export const DevChefTool = {
   container: null,
@@ -580,14 +573,9 @@ ORDER BY
     });
 
     // Category tabs
-    const categoryTabs = container.querySelectorAll(".category-tab");
-    categoryTabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        categoryTabs.forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        this.currentCategory = tab.dataset.category;
-        this.renderSnippets();
-      });
+    container.querySelector("#category-chips")?.addEventListener("change", (e) => {
+      this.currentCategory = e.detail.value;
+      this.renderSnippets();
     });
 
     // Initial render
@@ -621,7 +609,7 @@ ORDER BY
           <span class="snippet-category">${snippet.category}</span>
         </div>
         <div class="snippet-description">${snippet.description}</div>
-        <div class="snippet-code"><pre>${this.escapeHtml(snippet.code)}</pre></div>
+        <div class="snippet-code"><pre>${escapeHtml(snippet.code)}</pre></div>
         <div class="snippet-actions">
           <button class="copy-snippet-btn" data-index="${index}">Copy Snippet</button>
         </div>
@@ -645,11 +633,6 @@ ORDER BY
     copyToClipboard(code);
   },
 
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-  },
 
   onInput(input, context) {
     return { output: "" };

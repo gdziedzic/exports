@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 async function openKqlBuilder(page) {
   await page.goto('/');
-  await page.waitForSelector('#tool-list', { timeout: 10000 });
+  await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
   const searchBox = page.locator('#tool-search');
   await searchBox.fill('KQL Builder');
@@ -14,7 +14,8 @@ async function openKqlBuilder(page) {
 }
 
 function getEditor(page) {
-  return page.locator('#query-editor');
+  // #query-editor is a <tool-textarea>; the native control is inside it.
+  return page.locator('#query-editor textarea');
 }
 
 test.describe('KQL Builder', () => {
@@ -45,12 +46,12 @@ test.describe('KQL Builder', () => {
     await expect(page.locator('#operator-count')).toBeVisible();
 
     // Table and time range selects
-    await expect(page.locator('#table-select')).toBeVisible();
-    await expect(page.locator('#timerange-select')).toBeVisible();
+    await expect(page.locator('#table-select select')).toBeVisible();
+    await expect(page.locator('#timerange-select select')).toBeVisible();
   });
 
   test('should populate table picker with Application Insights tables', async ({ page }) => {
-    const tableSelect = page.locator('#table-select');
+    const tableSelect = page.locator('#table-select select');
     const options = tableSelect.locator('option');
 
     const values = await options.evaluateAll(opts => opts.map(o => o.value));
@@ -204,7 +205,7 @@ test.describe('KQL Builder', () => {
     const original = await editor.inputValue();
     expect(original).toContain('ago(1h)');
 
-    await page.locator('#timerange-select').selectOption('7d');
+    await page.locator('#timerange-select select').selectOption('7d');
 
     const updated = await editor.inputValue();
     expect(updated).toContain('ago(7d)');
@@ -259,7 +260,7 @@ test.describe('KQL Builder', () => {
     const editor = getEditor(page);
 
     // Select "exceptions" table
-    await page.locator('#table-select').selectOption('exceptions');
+    await page.locator('#table-select select').selectOption('exceptions');
 
     // Load a snippet that uses {{TABLE}}
     await page.locator('.snippet-btn[data-snippet="basic-filter"]').click();
@@ -278,7 +279,7 @@ test.describe('KQL Builder', () => {
     expect(before.split('\n')[0]).toBe('requests');
 
     // Change table to "traces"
-    await page.locator('#table-select').selectOption('traces');
+    await page.locator('#table-select select').selectOption('traces');
 
     const after = await editor.inputValue();
     expect(after.split('\n')[0]).toBe('traces');

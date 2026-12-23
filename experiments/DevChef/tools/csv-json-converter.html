@@ -1,442 +1,436 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CSV/JSON Converter - DevChef Tool</title>
-</head>
-<body>
-
-<!-- DevChef Manifest -->
-<script type="devchef-manifest">
-{
-  "id": "csv-json-converter",
-  "name": "CSV ⇄ JSON",
-  "category": "Data",
-  "description": "Convert between CSV and JSON formats bidirectionally",
-  "version": "1.0.0"
-}
-</script>
-
-<!-- Tool UI Template -->
-<template id="tool-ui">
-  <div class="tool-container">
-    <div class="tool-header">
-      <h2 class="tool-title">CSV ⇄ JSON Converter</h2>
-      <p class="tool-description">Convert between CSV and JSON formats with customizable options</p>
-    </div>
-
-    <div class="tool-section">
-      <label class="section-label">Conversion Direction</label>
-      <div class="direction-toggle">
-        <button id="csv-to-json-btn" class="direction-btn active">CSV → JSON</button>
-        <button id="json-to-csv-btn" class="direction-btn">JSON → CSV</button>
-      </div>
-    </div>
-
-    <div class="tool-section">
-      <label class="section-label" id="input-label">CSV Input</label>
-      <tool-textarea
-        id="input"
-        placeholder="Paste CSV data here..."
-        monospace
-        rows="10">
-      </tool-textarea>
-    </div>
-
-    <div class="tool-section" id="csv-options">
-      <label class="section-label">CSV Options</label>
-      <div class="options-grid">
-        <label>
-          <input type="checkbox" id="has-header" checked>
-          <span>First row is header</span>
-        </label>
-        <label>
-          <span>Delimiter:</span>
-          <tool-select
-            id="delimiter"
-            options='[{"value":",","label":"Comma (,)"},{"value":";","label":"Semicolon (;)"},{"value":"\\t","label":"Tab"},{"value":"|","label":"Pipe (|)"}]'
-            value=",">
-          </tool-select>
-        </label>
-      </div>
-    </div>
-
-    <div class="tool-section" id="json-options" style="display: none;">
-      <label class="section-label">JSON Options</label>
-      <div class="options-grid">
-        <label>
-          <input type="checkbox" id="pretty-json" checked>
-          <span>Pretty print JSON</span>
-        </label>
-        <label>
-          <span>Indentation:</span>
-          <tool-select
-            id="json-indent"
-            options='[{"value":"2","label":"2 spaces"},{"value":"4","label":"4 spaces"}]'
-            value="2">
-          </tool-select>
-        </label>
-      </div>
-    </div>
-
-    <div class="tool-section">
-      <tool-button id="convert-btn" variant="primary" label="Convert"></tool-button>
-      <tool-button id="copy-btn" variant="secondary" label="Copy Result"></tool-button>
-      <tool-button id="download-btn" variant="secondary" label="Download"></tool-button>
-    </div>
-
-    <div class="tool-section">
-      <tool-status id="status"></tool-status>
-    </div>
-
-    <div class="tool-section">
-      <label class="section-label" id="output-label">JSON Output</label>
-      <tool-textarea
-        id="output"
-        readonly
-        monospace
-        rows="12">
-      </tool-textarea>
-      <div id="stats" class="stats"></div>
-    </div>
-  </div>
-</template>
-
-<!-- Tool Styles -->
-<style>
-  .direction-toggle {
-    display: flex;
-    gap: 8px;
-  }
-
-  .direction-btn {
-    flex: 1;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    border: 1px solid var(--border-color);
-    padding: 12px;
-    margin: 0;
-  }
-
-  .direction-btn.active {
-    background: var(--accent);
-    color: white;
-    border-color: var(--accent);
-  }
-
-  .options-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-  }
-
-  .options-grid label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-  }
-
-  .options-grid tool-select {
-    width: 150px;
-  }
-
-  .options-grid input[type="checkbox"] {
-    width: auto;
-    cursor: pointer;
-  }
-
-  .stats {
-    margin-top: 12px;
-    padding: 12px;
-    background: var(--bg-secondary);
-    border-radius: 6px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 12px;
-    font-size: 13px;
-  }
-
-  .stat-item {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .stat-label {
-    color: var(--text-secondary);
-    font-size: 11px;
-    text-transform: uppercase;
-  }
-
-  .stat-value {
-    color: var(--text-primary);
-    font-weight: 600;
-    font-family: var(--font-mono);
-  }
-</style>
-
-<!-- Tool Module Logic -->
-<script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
-
-export const DevChefTool = {
-  container: null,
-  context: null,
-  mode: 'csv-to-json',
-
-  init(container, context) {
-    this.container = container;
-    this.context = context;
-
-    const inputEl = container.querySelector("#input");
-    const convertBtn = container.querySelector("#convert-btn");
-    const copyBtn = container.querySelector("#copy-btn");
-    const downloadBtn = container.querySelector("#download-btn");
-    const statusEl = container.querySelector("#status");
-    const outputEl = container.querySelector("#output");
-
-    inputEl?.addEventListener("input", (e) => {
-      context.setInput(e.detail.value);
-    });
-
-    convertBtn?.addEventListener("tool-click", () => this.convert());
-    copyBtn?.addEventListener("tool-click", () => this.copyOutput());
-    downloadBtn?.addEventListener("tool-click", () => this.download());
-
-    // Direction buttons
-    const csvToJsonBtn = container.querySelector("#csv-to-json-btn");
-    const jsonToCsvBtn = container.querySelector("#json-to-csv-btn");
-
-    csvToJsonBtn?.addEventListener("click", () => this.setMode('csv-to-json'));
-    jsonToCsvBtn?.addEventListener("click", () => this.setMode('json-to-csv'));
-  },
-
-  setMode(mode) {
-    this.mode = mode;
-
-    const csvToJsonBtn = this.container.querySelector("#csv-to-json-btn");
-    const jsonToCsvBtn = this.container.querySelector("#json-to-csv-btn");
-    const csvOptions = this.container.querySelector("#csv-options");
-    const jsonOptions = this.container.querySelector("#json-options");
-    const inputLabel = this.container.querySelector("#input-label");
-    const outputLabel = this.container.querySelector("#output-label");
-    const inputEl = this.container.querySelector("#input");
-
-    if (mode === 'csv-to-json') {
-      csvToJsonBtn?.classList.add('active');
-      jsonToCsvBtn?.classList.remove('active');
-      csvOptions.style.display = 'block';
-      jsonOptions.style.display = 'none';
-      inputLabel.textContent = 'CSV Input';
-      outputLabel.textContent = 'JSON Output';
-      inputEl.setAttribute('placeholder', 'Paste CSV data here...');
-    } else {
-      jsonToCsvBtn?.classList.add('active');
-      csvToJsonBtn?.classList.remove('active');
-      csvOptions.style.display = 'none';
-      jsonOptions.style.display = 'block';
-      inputLabel.textContent = 'JSON Input';
-      outputLabel.textContent = 'CSV Output';
-      inputEl.setAttribute('placeholder', 'Paste JSON data here...');
-    }
-  },
-
-  convert() {
-    const inputEl = this.container.querySelector("#input");
-    const outputEl = this.container.querySelector("#output");
-    const statusEl = this.container.querySelector("#status");
-    const input = inputEl.getValue();
-
-    if (!input.trim()) {
-      statusEl.show("Please enter data to convert", "warning", 3000);
-      return;
-    }
-
-    try {
-      let output;
-      if (this.mode === 'csv-to-json') {
-        output = this.csvToJson(input);
-        statusEl.show("✓ Converted to JSON successfully", "success", 2000);
-      } else {
-        output = this.jsonToCsv(input);
-        statusEl.show("✓ Converted to CSV successfully", "success", 2000);
-      }
-
-      this.context.setOutput(output);
-      outputEl.setValue(output);
-      this.updateStats(input, output);
-    } catch (error) {
-      console.error('Conversion error:', error);
-      statusEl.show(`Error: ${error.message}`, "error", 5000);
-      outputEl.setValue("");
-    }
-  },
-
-  csvToJson(csv) {
-    const hasHeader = this.container.querySelector("#has-header")?.checked || false;
-    const delimiter = this.container.querySelector("#delimiter")?.getValue() || ',';
-    const prettyJson = this.container.querySelector("#pretty-json")?.checked || false;
-    const indent = parseInt(this.container.querySelector("#json-indent")?.getValue() || '2');
-
-    const lines = csv.trim().split('\n');
-    if (lines.length === 0) return '[]';
-
-    const headers = hasHeader
-      ? lines[0].split(delimiter).map(h => h.trim())
-      : lines[0].split(delimiter).map((_, i) => `column${i + 1}`);
-
-    const startIndex = hasHeader ? 1 : 0;
-    const data = lines.slice(startIndex).map(line => {
-      const values = line.split(delimiter);
-      const obj = {};
-      headers.forEach((header, index) => {
-        obj[header] = values[index]?.trim() || '';
-      });
-      return obj;
-    });
-
-    return JSON.stringify(data, null, prettyJson ? indent : 0);
-  },
-
-  jsonToCsv(json) {
-    const hasHeader = this.container.querySelector("#has-header")?.checked || false;
-    const delimiter = this.container.querySelector("#delimiter")?.getValue() || ',';
-
-    const data = JSON.parse(json);
-    if (!Array.isArray(data) || data.length === 0) {
-      throw new Error('JSON must be an array of objects');
-    }
-
-    const headers = Object.keys(data[0]);
-    const rows = [];
-
-    if (hasHeader) {
-      rows.push(headers.join(delimiter));
-    }
-
-    data.forEach(item => {
-      const values = headers.map(header => {
-        const value = item[header] || '';
-        // Escape values containing delimiter or quotes
-        if (String(value).includes(delimiter) || String(value).includes('"')) {
-          return `"${String(value).replace(/"/g, '""')}"`;
-        }
-        return value;
-      });
-      rows.push(values.join(delimiter));
-    });
-
-    return rows.join('\n');
-  },
-
-  updateStats(input, output) {
-    const statsEl = this.container.querySelector("#stats");
-    if (!statsEl) return;
-
-    let inputRows, outputRows;
-
-    if (this.mode === 'csv-to-json') {
-      inputRows = input.split('\n').length;
-      try {
-        const json = JSON.parse(output);
-        outputRows = Array.isArray(json) ? json.length : 1;
-      } catch {
-        outputRows = 0;
-      }
-    } else {
-      try {
-        const json = JSON.parse(input);
-        inputRows = Array.isArray(json) ? json.length : 1;
-      } catch {
-        inputRows = 0;
-      }
-      outputRows = output.split('\n').length;
-    }
-
-    statsEl.innerHTML = `
-      <div class="stat-item">
-        <span class="stat-label">Input Rows</span>
-        <span class="stat-value">${inputRows}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Output Rows</span>
-        <span class="stat-value">${outputRows}</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Input Size</span>
-        <span class="stat-value">${input.length} chars</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Output Size</span>
-        <span class="stat-value">${output.length} chars</span>
-      </div>
-    `;
-  },
-
-  copyOutput() {
-    const outputEl = this.container.querySelector("#output");
-    const statusEl = this.container.querySelector("#status");
-    const output = outputEl.getValue();
-
-    if (output) {
-      copyToClipboard(output, {
-        onSuccess: () => statusEl.show("✓ Copied to clipboard", "success", 2000),
-        onError: () => statusEl.show("✗ Failed to copy", "error", 2000)
-      });
-    }
-  },
-
-  download() {
-    const outputEl = this.container.querySelector("#output");
-    const output = outputEl.getValue();
-
-    if (!output) return;
-
-    const extension = this.mode === 'csv-to-json' ? 'json' : 'csv';
-    const mimeType = this.mode === 'csv-to-json' ? 'application/json' : 'text/csv';
-
-    const blob = new Blob([output], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `converted-${Date.now()}.${extension}`;
-    link.click();
-    URL.revokeObjectURL(url);
-  },
-
-  onInput(input, context) {
-    return { output: "" };
-  }
-};
-
-// Standalone mode initialization
-if (typeof window !== 'undefined' && !window.DevChef) {
-  document.addEventListener('DOMContentLoaded', () => {
-    const isStandalone = !document.querySelector('#workspace');
-
-    if (isStandalone) {
-      const standaloneContext = {
-        input: "",
-        output: "",
-        setInput(val) { this.input = val; },
-        setOutput(val) {
-          this.output = val;
-        },
-        getInput() { return this.input; },
-        getOutput() { return this.output; }
-      };
-
-      const template = document.querySelector('#tool-ui');
-      if (template) {
-        document.body.innerHTML = template.innerHTML;
-        DevChefTool.init(document.body, standaloneContext);
-      }
-    }
-  });
-}
-</script>
-
-</body>
-</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CSV/JSON Converter - DevChef Tool</title>
+</head>
+<body>
+
+<!-- DevChef Manifest -->
+<script type="devchef-manifest">
+{
+  "id": "csv-json-converter",
+  "name": "CSV ⇄ JSON",
+  "category": "Data",
+  "description": "Convert between CSV and JSON formats bidirectionally",
+  "version": "1.0.0"
+}
+</script>
+
+<!-- Tool UI Template -->
+<template id="tool-ui">
+  <div class="tool-container">
+    <div class="tool-header">
+      <h2 class="tool-title">CSV ⇄ JSON Converter</h2>
+      <p class="tool-description">Convert between CSV and JSON formats with customizable options</p>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label">Conversion Direction</label>
+      <div class="direction-toggle">
+        <button id="csv-to-json-btn" class="direction-btn active">CSV → JSON</button>
+        <button id="json-to-csv-btn" class="direction-btn">JSON → CSV</button>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label" id="input-label">CSV Input</label>
+      <tool-textarea
+        id="input"
+        placeholder="Paste CSV data here..."
+        monospace
+        rows="10">
+      </tool-textarea>
+    </div>
+
+    <div class="tool-section" id="csv-options">
+      <label class="section-label">CSV Options</label>
+      <div class="options-grid">
+        <label>
+          <input type="checkbox" id="has-header" checked>
+          <span>First row is header</span>
+        </label>
+        <label>
+          <span>Delimiter:</span>
+          <tool-select
+            id="delimiter"
+            options='[{"value":",","label":"Comma (,)"},{"value":";","label":"Semicolon (;)"},{"value":"\\t","label":"Tab"},{"value":"|","label":"Pipe (|)"}]'
+            value=",">
+          </tool-select>
+        </label>
+      </div>
+    </div>
+
+    <div class="tool-section" id="json-options" style="display: none;">
+      <label class="section-label">JSON Options</label>
+      <div class="options-grid">
+        <label>
+          <input type="checkbox" id="pretty-json" checked>
+          <span>Pretty print JSON</span>
+        </label>
+        <label>
+          <span>Indentation:</span>
+          <tool-select
+            id="json-indent"
+            options='[{"value":"2","label":"2 spaces"},{"value":"4","label":"4 spaces"}]'
+            value="2">
+          </tool-select>
+        </label>
+      </div>
+    </div>
+
+    <div class="tool-section">
+      <tool-button id="convert-btn" variant="primary" label="Convert"></tool-button>
+      <tool-button id="copy-btn" variant="secondary" label="Copy Result"></tool-button>
+      <tool-button id="download-btn" variant="secondary" label="Download"></tool-button>
+    </div>
+
+    <div class="tool-section">
+      <tool-status id="status"></tool-status>
+    </div>
+
+    <div class="tool-section">
+      <label class="section-label" id="output-label">JSON Output</label>
+      <tool-textarea
+        id="output"
+        readonly
+        monospace
+        rows="12">
+      </tool-textarea>
+      <div id="stats" class="stats"></div>
+    </div>
+  </div>
+</template>
+
+<!-- Tool Styles -->
+<style>
+  .direction-toggle {
+    display: flex;
+    gap: 8px;
+  }
+
+  .direction-btn {
+    flex: 1;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 12px;
+    margin: 0;
+  }
+
+  .direction-btn.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .options-grid label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .options-grid tool-select {
+    width: 150px;
+  }
+
+  .options-grid input[type="checkbox"] {
+    width: auto;
+    cursor: pointer;
+  }
+
+  .stats {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--bg-secondary);
+    border-radius: 6px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    font-size: 13px;
+  }
+
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label {
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-family: var(--font-mono);
+  }
+</style>
+
+<!-- Tool Module Logic -->
+<script type="module">
+import { copyToClipboard, downloadAsFile } from '../core/tool-utils.js';
+
+export const DevChefTool = {
+  container: null,
+  context: null,
+  mode: 'csv-to-json',
+
+  init(container, context) {
+    this.container = container;
+    this.context = context;
+
+    const inputEl = container.querySelector("#input");
+    const convertBtn = container.querySelector("#convert-btn");
+    const copyBtn = container.querySelector("#copy-btn");
+    const downloadBtn = container.querySelector("#download-btn");
+    const statusEl = container.querySelector("#status");
+    const outputEl = container.querySelector("#output");
+
+    inputEl?.addEventListener("input", (e) => {
+      context.setInput(e.detail.value);
+    });
+
+    convertBtn?.addEventListener("tool-click", () => this.convert());
+    copyBtn?.addEventListener("tool-click", () => this.copyOutput());
+    downloadBtn?.addEventListener("tool-click", () => this.download());
+
+    // Direction buttons
+    const csvToJsonBtn = container.querySelector("#csv-to-json-btn");
+    const jsonToCsvBtn = container.querySelector("#json-to-csv-btn");
+
+    csvToJsonBtn?.addEventListener("click", () => this.setMode('csv-to-json'));
+    jsonToCsvBtn?.addEventListener("click", () => this.setMode('json-to-csv'));
+  },
+
+  setMode(mode) {
+    this.mode = mode;
+
+    const csvToJsonBtn = this.container.querySelector("#csv-to-json-btn");
+    const jsonToCsvBtn = this.container.querySelector("#json-to-csv-btn");
+    const csvOptions = this.container.querySelector("#csv-options");
+    const jsonOptions = this.container.querySelector("#json-options");
+    const inputLabel = this.container.querySelector("#input-label");
+    const outputLabel = this.container.querySelector("#output-label");
+    const inputEl = this.container.querySelector("#input");
+
+    if (mode === 'csv-to-json') {
+      csvToJsonBtn?.classList.add('active');
+      jsonToCsvBtn?.classList.remove('active');
+      csvOptions.style.display = 'block';
+      jsonOptions.style.display = 'none';
+      inputLabel.textContent = 'CSV Input';
+      outputLabel.textContent = 'JSON Output';
+      inputEl.setAttribute('placeholder', 'Paste CSV data here...');
+    } else {
+      jsonToCsvBtn?.classList.add('active');
+      csvToJsonBtn?.classList.remove('active');
+      csvOptions.style.display = 'none';
+      jsonOptions.style.display = 'block';
+      inputLabel.textContent = 'JSON Input';
+      outputLabel.textContent = 'CSV Output';
+      inputEl.setAttribute('placeholder', 'Paste JSON data here...');
+    }
+  },
+
+  convert() {
+    const inputEl = this.container.querySelector("#input");
+    const outputEl = this.container.querySelector("#output");
+    const statusEl = this.container.querySelector("#status");
+    const input = inputEl.getValue();
+
+    if (!input.trim()) {
+      statusEl.show("Please enter data to convert", "warning", 3000);
+      return;
+    }
+
+    try {
+      let output;
+      if (this.mode === 'csv-to-json') {
+        output = this.csvToJson(input);
+        statusEl.show("✓ Converted to JSON successfully", "success", 2000);
+      } else {
+        output = this.jsonToCsv(input);
+        statusEl.show("✓ Converted to CSV successfully", "success", 2000);
+      }
+
+      this.context.setOutput(output);
+      outputEl.setValue(output);
+      this.updateStats(input, output);
+    } catch (error) {
+      console.error('Conversion error:', error);
+      statusEl.show(`Error: ${error.message}`, "error", 5000);
+      outputEl.setValue("");
+    }
+  },
+
+  csvToJson(csv) {
+    const hasHeader = this.container.querySelector("#has-header")?.checked || false;
+    const delimiter = this.container.querySelector("#delimiter")?.getValue() || ',';
+    const prettyJson = this.container.querySelector("#pretty-json")?.checked || false;
+    const indent = parseInt(this.container.querySelector("#json-indent")?.getValue() || '2');
+
+    const lines = csv.trim().split('\n');
+    if (lines.length === 0) return '[]';
+
+    const headers = hasHeader
+      ? lines[0].split(delimiter).map(h => h.trim())
+      : lines[0].split(delimiter).map((_, i) => `column${i + 1}`);
+
+    const startIndex = hasHeader ? 1 : 0;
+    const data = lines.slice(startIndex).map(line => {
+      const values = line.split(delimiter);
+      const obj = {};
+      headers.forEach((header, index) => {
+        obj[header] = values[index]?.trim() || '';
+      });
+      return obj;
+    });
+
+    return JSON.stringify(data, null, prettyJson ? indent : 0);
+  },
+
+  jsonToCsv(json) {
+    const hasHeader = this.container.querySelector("#has-header")?.checked || false;
+    const delimiter = this.container.querySelector("#delimiter")?.getValue() || ',';
+
+    const data = JSON.parse(json);
+    if (!Array.isArray(data) || data.length === 0) {
+      throw new Error('JSON must be an array of objects');
+    }
+
+    const headers = Object.keys(data[0]);
+    const rows = [];
+
+    if (hasHeader) {
+      rows.push(headers.join(delimiter));
+    }
+
+    data.forEach(item => {
+      const values = headers.map(header => {
+        const value = item[header] || '';
+        // Escape values containing delimiter or quotes
+        if (String(value).includes(delimiter) || String(value).includes('"')) {
+          return `"${String(value).replace(/"/g, '""')}"`;
+        }
+        return value;
+      });
+      rows.push(values.join(delimiter));
+    });
+
+    return rows.join('\n');
+  },
+
+  updateStats(input, output) {
+    const statsEl = this.container.querySelector("#stats");
+    if (!statsEl) return;
+
+    let inputRows, outputRows;
+
+    if (this.mode === 'csv-to-json') {
+      inputRows = input.split('\n').length;
+      try {
+        const json = JSON.parse(output);
+        outputRows = Array.isArray(json) ? json.length : 1;
+      } catch {
+        outputRows = 0;
+      }
+    } else {
+      try {
+        const json = JSON.parse(input);
+        inputRows = Array.isArray(json) ? json.length : 1;
+      } catch {
+        inputRows = 0;
+      }
+      outputRows = output.split('\n').length;
+    }
+
+    statsEl.innerHTML = `
+      <div class="stat-item">
+        <span class="stat-label">Input Rows</span>
+        <span class="stat-value">${inputRows}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Output Rows</span>
+        <span class="stat-value">${outputRows}</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Input Size</span>
+        <span class="stat-value">${input.length} chars</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Output Size</span>
+        <span class="stat-value">${output.length} chars</span>
+      </div>
+    `;
+  },
+
+  copyOutput() {
+    const outputEl = this.container.querySelector("#output");
+    const statusEl = this.container.querySelector("#status");
+    const output = outputEl.getValue();
+
+    if (output) {
+      copyToClipboard(output, {
+        onSuccess: () => statusEl.show("✓ Copied to clipboard", "success", 2000),
+        onError: () => statusEl.show("✗ Failed to copy", "error", 2000)
+      });
+    }
+  },
+
+  download() {
+    const outputEl = this.container.querySelector("#output");
+    const output = outputEl.getValue();
+
+    if (!output) return;
+
+    const extension = this.mode === 'csv-to-json' ? 'json' : 'csv';
+    const mimeType = this.mode === 'csv-to-json' ? 'application/json' : 'text/csv';
+
+    downloadAsFile(output, `converted-${Date.now()}.${extension}`, mimeType);
+  },
+
+  onInput(input, context) {
+    return { output: "" };
+  }
+};
+
+// Standalone mode initialization
+if (typeof window !== 'undefined' && !window.DevChef) {
+  document.addEventListener('DOMContentLoaded', () => {
+    const isStandalone = !document.querySelector('#workspace');
+
+    if (isStandalone) {
+      const standaloneContext = {
+        input: "",
+        output: "",
+        setInput(val) { this.input = val; },
+        setOutput(val) {
+          this.output = val;
+        },
+        getInput() { return this.input; },
+        getOutput() { return this.output; }
+      };
+
+      const template = document.querySelector('#tool-ui');
+      if (template) {
+        document.body.innerHTML = template.innerHTML;
+        DevChefTool.init(document.body, standaloneContext);
+      }
+    }
+  });
+}
+</script>
+
+</body>
+</html>

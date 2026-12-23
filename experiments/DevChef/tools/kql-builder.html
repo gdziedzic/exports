@@ -14,7 +14,16 @@
   "name": "KQL Builder",
   "category": "Azure",
   "description": "Kusto Query Language builder for Azure Monitor, Log Analytics, and Application Insights with common snippets",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "ux": {
+    "collapse": [
+      {
+        "selector": ".snippet-categories .category:nth-child(n+5)",
+        "label": "More snippets (monitoring, App Insights)",
+        "group": true
+      }
+    ]
+  }
 }
 </script>
 
@@ -642,7 +651,8 @@
 
 <!-- Tool Module Logic -->
 <script type="module">
-import { copyToClipboard } from '../core/tool-utils.js';
+import { copyToClipboard, downloadAsFile } from '../core/tool-utils.js';
+import { notifications } from '../core/notifications.js';
 
 export const TABLES = [
   'requests',
@@ -892,7 +902,7 @@ export const DevChefTool = {
     // Quick action chips
     container.querySelectorAll('.action-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
-        const action = e.target.dataset.action;
+        const action = e.currentTarget.dataset.action;
         this.insertOperator(action);
       });
     });
@@ -900,7 +910,7 @@ export const DevChefTool = {
     // Timestamp helper chips
     container.querySelectorAll('.time-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
-        const timeFunc = e.target.dataset.time;
+        const timeFunc = e.currentTarget.dataset.time;
         this.insertTimeFunction(timeFunc);
       });
     });
@@ -1031,7 +1041,7 @@ export const DevChefTool = {
     const endValue = endInput.value;
 
     if (!startValue || !endValue) {
-      alert('Please select both start and end dates');
+      notifications.warning('Please select both start and end dates');
       return;
     }
 
@@ -1251,7 +1261,7 @@ export const DevChefTool = {
 
     // Basic validation
     if (!query.trim()) {
-      alert('Query is empty');
+      notifications.warning('Query is empty');
       return;
     }
 
@@ -1269,9 +1279,9 @@ export const DevChefTool = {
     }
 
     if (issues.length > 0) {
-      alert('Validation warnings:\n- ' + issues.join('\n- '));
+      notifications.warning('Validation warnings:\n- ' + issues.join('\n- '));
     } else {
-      alert('✓ Query looks good!');
+      notifications.success('✓ Query looks good!');
     }
   },
 
@@ -1293,7 +1303,7 @@ export const DevChefTool = {
   copyQuery() {
     const query = this.context.getOutput();
     if (!query) {
-      alert('Nothing to copy — query is empty');
+      notifications.warning('Nothing to copy — query is empty');
       return;
     }
     copyToClipboard(query, {
@@ -1309,16 +1319,10 @@ export const DevChefTool = {
   exportQuery() {
     const query = this.context.getOutput();
     if (!query) {
-      alert('Nothing to export — query is empty');
+      notifications.warning('Nothing to export — query is empty');
       return;
     }
-    const blob = new Blob([query], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'query.kql';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadAsFile(query, 'query.kql', 'text/plain');
   },
 
   onInput(input, context) {

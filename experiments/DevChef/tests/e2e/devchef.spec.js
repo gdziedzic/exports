@@ -25,7 +25,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for tools to load
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Check that at least some tools are loaded
     const toolItems = page.locator('#tool-list .tool-item');
@@ -40,10 +40,11 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for app to be ready
-    await page.waitForSelector('#theme-toggle');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Get initial theme
-    const body = page.locator('body');
+    // The theme lives on <html> (data-theme), not <body>.
+    const body = page.locator('html');
     const initialTheme = await body.getAttribute('data-theme');
 
     // Click theme toggle
@@ -69,7 +70,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for app to be ready
-    await page.waitForSelector('#tool-list');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Press Ctrl+K (or Cmd+K on Mac)
     await page.keyboard.press('Control+k');
@@ -88,7 +89,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for tools to load
-    await page.waitForSelector('#tool-search');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Type in search box
     const searchBox = page.locator('#tool-search');
@@ -158,10 +159,11 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for app to be ready
-    await page.waitForSelector('#theme-toggle');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Set to dark theme
-    const body = page.locator('body');
+    // The theme lives on <html> (data-theme), not <body>.
+    const body = page.locator('html');
     let currentTheme = await body.getAttribute('data-theme');
 
     // Ensure we're in dark mode
@@ -178,7 +180,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.reload();
 
     // Wait for app to load
-    await page.waitForSelector('#theme-toggle');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Check theme is still dark
     const reloadedTheme = await body.getAttribute('data-theme');
@@ -197,7 +199,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for app to load
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Check no critical errors occurred
     const criticalErrors = errors.filter(e =>
@@ -214,7 +216,7 @@ test.describe('DevChef - Core Functionality', () => {
     await page.goto('/');
 
     // Wait for app to load
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Click a tool to make it "recent"
     const firstTool = page.locator('#tool-list .tool-item').first();
@@ -225,7 +227,7 @@ test.describe('DevChef - Core Functionality', () => {
 
     // Reload to see if recent tools appear
     await page.reload();
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Check if recent tools section exists and has content
     const recentSection = page.locator('#recent-tools, .recent-tools');
@@ -246,7 +248,7 @@ test.describe('DevChef - Advanced Features', () => {
     await page.goto('/');
 
     // Wait for search box
-    await page.waitForSelector('#tool-search');
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     const searchBox = page.locator('#tool-search');
     await expect(searchBox).toBeVisible();
@@ -306,7 +308,7 @@ test.describe('DevChef - Advanced Features', () => {
     await page.goto('/');
 
     // Wait for app to fully load
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
 
     // Should have minimal or no JS errors
     expect(jsErrors.length).toBeLessThan(5);

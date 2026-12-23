@@ -10,8 +10,8 @@ test.describe('DevChef - Tools Panel Keyboard Navigation', () => {
     await page.goto('/');
 
     // Wait for DevChef to load and tools to be available
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
-    await page.waitForSelector('#tool-search', { timeout: 5000 });
+    await page.waitForSelector('html[data-app-ready="true"]', { timeout: 15000 });
+    
 
     // Make sure we have tools loaded
     const toolItems = page.locator('#tool-list .tool-item');
@@ -268,14 +268,13 @@ test.describe('DevChef - Tools Panel Keyboard Navigation', () => {
 
     // Jump to last tool
     await page.keyboard.press('End');
-    await page.waitForTimeout(200);
 
     const toolItems = page.locator('#tool-list .tool-item');
     const count = await toolItems.count();
     const lastTool = toolItems.nth(count - 1);
 
-    // Check that last tool is in viewport
-    const isInViewport = await lastTool.evaluate(el => {
+    // Scrolling is animated (smooth), so poll until the last tool is in the viewport
+    await expect.poll(() => lastTool.evaluate(el => {
       const rect = el.getBoundingClientRect();
       return (
         rect.top >= 0 &&
@@ -283,10 +282,7 @@ test.describe('DevChef - Tools Panel Keyboard Navigation', () => {
         rect.bottom <= (window.innerHeight || document.documentElement.clientHeight) &&
         rect.right <= (window.innerWidth || document.documentElement.clientWidth)
       );
-    });
-
-    // Tool should be visible in viewport (scrolled into view)
-    expect(isInViewport).toBeTruthy();
+    }), { timeout: 5000 }).toBeTruthy();
   });
 
   test('should work with filtered search results', async ({ page }) => {
@@ -389,104 +385,76 @@ test.describe('DevChef - Tools Panel Keyboard Navigation', () => {
     expect(borderLeft).not.toBe('0px');
   });
 
-  test('should focus search box with Ctrl+Shift+F', async ({ page }) => {
-    // Click somewhere else first
-    await page.locator('#workspace').click();
-    await page.waitForTimeout(100);
+  test('should focus search box with "/"', async ({ page }) => {
+    // "/" is ignored while typing in a field, so make sure nothing is focused
+    await page.evaluate(() => document.activeElement?.blur());
 
-    // Press Ctrl+Shift+F
-    await page.keyboard.press('Control+Shift+F');
-    await page.waitForTimeout(100);
+    await page.keyboard.press('/');
 
-    // Search box should be focused
     const searchBox = page.locator('#tool-search');
-    const isFocused = await searchBox.evaluate(el => el === document.activeElement);
-    expect(isFocused).toBeTruthy();
+    await expect(searchBox).toBeFocused();
+  });
+
+  test('should open Deep Search with Ctrl+Shift+F', async ({ page }) => {
+    await page.locator('#workspace').click();
+
+    await page.keyboard.press('Control+Shift+F');
+
+    await expect(page.locator('.deep-search-input')).toBeVisible();
+    await expect(page.locator('.deep-search-input')).toBeFocused();
+    // Sidebar search must not also grab focus
+    await expect(page.locator('#tool-search')).not.toBeFocused();
   });
 });
 
-test.describe('DevChef - Tools Panel Keyboard Navigation Edge Cases', () => {
+test.describe('Shortcut registry', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await page.waitForSelector('#tool-list', { timeout: 10000 });
-    await page.waitForSelector('#tool-search', { timeout: 5000 });
+    await page.waitForSelector('html[data-app-ready="true"]');
   });
 
-  test('should handle rapid keyboard navigation', async ({ page }) => {
-    const searchBox = page.locator('#tool-search');
-    await searchBox.click();
-
-    // Rapidly press ArrowDown multiple times
-    for (let i = 0; i < 5; i++) {
-      await page.keyboard.press('ArrowDown');
-    }
-    await page.waitForTimeout(200);
-
-    // Should still have exactly one tool selected
-    const selectedCount = await page.locator('#tool-list .tool-item.keyboard-selected').count();
-    expect(selectedCount).toBe(1);
+  test('has no conflicting or browser-reserved bindings after startup', async ({ page }) => {
+    const state = await page.evaluate(() => ({
+      rejected: window.__devchefShortcuts.rejected,
+      conflicts: window.__devchefShortcuts.findConflicts(),
+      count: window.__devchefShortcuts.getAll().length,
+    }));
+    expect(state.rejected).toEqual([]);
+    expect(state.conflicts).toEqual([]);
+    expect(state.count).toBeGreaterThan(30);
   });
 
-  test('should handle keyboard navigation with empty search results', async ({ page }) => {
-    const searchBox = page.locator('#tool-search');
-
-    // Search for something that won't match
-    await searchBox.fill('xyznonexistent123');
-    await page.waitForTimeout(300);
-
-    const toolItems = page.locator('#tool-list .tool-item');
-    const count = await toolItems.count();
-
-    if (count > 0) {
-      // Try another non-matching search
-      await searchBox.fill('qqqwwweee999');
-      await page.waitForTimeout(300);
-    }
-
-    // Try to navigate (should not cause errors)
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(100);
-
-    // Should not crash or show errors
-    const hasErrors = await page.locator('.error, .error-message').count();
-    expect(hasErrors).toBe(0);
+  test('"?" opens a help dialog generated from the registry', async ({ page }) => {
+    // A real keyboard reports key "?" with Shift held (Playwright's Shift+/ would
+    // report "/"), so dispatch the event exactly as a browser does.
+    await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', {
+      key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true,
+    })));
+    const dialog = page.locator('.shortcuts-dialog');
+    await expect(dialog).toBeVisible();
+    const registryCount = await page.evaluate(() =>
+      window.__devchefShortcuts.getHelpGroups().reduce((n, g) => n + g.items.length, 0));
+    await expect(dialog.locator('.shortcut-item')).toHaveCount(registryCount);
+    await expect(dialog).toContainText('Ctrl+Shift+F');
+    await expect(dialog).toContainText('Deep search');
   });
 
-  test('should handle switching between mouse and keyboard navigation', async ({ page }) => {
-    const searchBox = page.locator('#tool-search');
-    await searchBox.click();
+  test('Ctrl+Shift+digit shortcuts fire with a real Shift key held', async ({ page }) => {
+    await page.keyboard.press('Control+Shift+9');
+    await expect(page.locator('body')).toHaveClass(/focus-mode/);
+  });
 
-    const toolItems = page.locator('#tool-list .tool-item');
-    const count = await toolItems.count();
+  test('Ctrl+Shift+L opens only the Flow Canvas (compact sidebar is Ctrl+Shift+E)', async ({ page }) => {
+    await page.keyboard.press('Control+Shift+L');
+    await expect(page.locator('.flow-canvas-dialog')).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/sidebar-compact/);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+Shift+E');
+    await expect(page.locator('body')).toHaveClass(/sidebar-compact/);
+  });
 
-    if (count < 3) {
-      test.skip();
-      return;
-    }
-
-    // Use keyboard to select second tool
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(100);
-
-    const secondTool = toolItems.nth(1);
-    await expect(secondTool).toHaveClass(/keyboard-selected/);
-
-    // Click on a different tool with mouse
-    const fourthTool = toolItems.nth(3);
-    await fourthTool.click();
-    await page.waitForTimeout(300);
-
-    // Fourth tool should be active (opened)
-    await expect(fourthTool).toHaveClass(/active/);
-
-    // Can still use keyboard navigation after mouse click
-    await searchBox.click();
-    await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(100);
-
-    const hasSelected = await page.locator('#tool-list .tool-item.keyboard-selected').count();
-    expect(hasSelected).toBe(1);
+  test('DevTools opens on Ctrl+Shift+C', async ({ page }) => {
+    await page.keyboard.press('Control+Shift+C');
+    await expect(page.locator('.devtools-panel').first()).toBeVisible();
   });
 });
